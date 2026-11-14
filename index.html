@@ -307,20 +307,39 @@ function startTask(which) {
   stage = which;
   idx = 0;
   responses = [];
-  items = makeItems();
+  
+  // デモ問題（第0問）を1問作成して先頭に追加
+  let demoBoundary = generateBoundaries(null);
+  let demoAmount = generateAmount(demoBoundary.x, demoBoundary.y, 2, '中程度', null);
+  let demoItem = {
+    amount: demoAmount,
+    x: demoBoundary.x,
+    y: demoBoundary.y,
+    category: 2,
+    distanceType: '中程度',
+    correct: 'x円以上y円以下',
+    isDemo: true
+  };
+  
+  items = [demoItem, ...makeItems()];
   stageStart = performance.now();
+  
   $('title').textContent = which + 'の認知課題';
   $('caption').textContent = '提示された条件に従って金額を正確に分類してください';
   $('body').innerHTML = '<div id="task"></div>';
+  
   drawTask();
-  startTimer(session.settings.task, finishTask);
+  // ★ デモ問題を解く前なので、ここではまだタイマーをスタートさせません
 }
 
 function drawTask() {
   let q = items[idx];
+  // 第0問目のときは「練習問題（第0問）」、それ以降は「問題 1」「問題 2」…を表示
+  let titleText = q.isDemo ? '練習問題（第0問）' : `問題 ${idx}`;
+  
   $('task').innerHTML = `
     <div class="notice">
-      <div style="font-size:1.1rem; font-weight:bold; color:#172b4d; margin-bottom:8px;">問題 ${idx + 1}</div>
+      <div style="font-size:1.1rem; font-weight:bold; color:#172b4d; margin-bottom:8px;">${titleText}</div>
       
       <!-- 提示1: 分類する金額 -->
       <div style="background:#fff; border:2px solid #3159a6; border-radius:8px; padding:12px; margin-bottom:14px; text-align:center;">
@@ -354,9 +373,11 @@ function drawTask() {
 
 function answer(v) {
   let q = items[idx], now = performance.now();
+  let questionNum = q.isDemo ? 0 : idx; // 内部的に第0問として記録
+
   responses.push({
     stage,
-    question: idx + 1,
+    question: questionNum,
     answer: v,
     correct: v === q.correct,
     x: q.x,
@@ -367,10 +388,21 @@ function answer(v) {
     rt: Math.round(now - (responses.length ? responses[responses.length - 1].at : stageStart)),
     at: now
   });
+
+  // ★ デモ問題を回答した瞬間に、タイマーと本計測をスタートする
+  if (q.isDemo) {
+    stageStart = now;
+    startTimer(session.settings.task, finishTask);
+  }
+
   idx++;
   if (idx >= items.length) items.push(...makeItems());
   drawTask();
 }
+
+
+  
+
 
 function metrics(a) {
   let c = a.filter(x => x.correct), r = c.map(x => x.rt).sort((x, y) => x - y);
