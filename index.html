@@ -157,31 +157,17 @@ footer{text-align:center;color:#637083;padding:20px}
 
 
 <section id="admin" class="card hidden">
-
-<h2>研究者向け管理画面（試作）</h2>
-
-<p class="warning">研究者ログイン機能は未実装です。公開環境では必ず認証とアクセス制御を追加してください。</p>
-
-<div class="row">
-
-<div><label>実際の作業時間（分）</label><input id="workmin" type="number" min="1" max="120" value="25"></div>
-
-<div><label>認知課題の時間（分）</label><input id="taskmin" type="number" min="1" max="5" value="5"></div>
-
-</div>
-
-<button onclick="saveSettings()">設定を保存</button>
-
-<button onclick="renderAdmin()">一覧を更新</button>
-
-<button onclick="csv()">CSVを書き出す</button>
-
-<button class="danger" onclick="clearData()">試作データを全削除</button>
-
-<div id="adminData"></div>
-
-<button class="secondary" onclick="show('home')">トップへ戻る</button>
-
+  <h2>研究者向け管理画面（試作）</h2>
+  <p class="warning">研究者ログイン機能は未実装です。公開環境では必ず認証とアクセス制御を追加してください。</p>
+  <div class="row">
+    <div><label>認知課題の時間（分）</label><input id="taskmin" type="number" min="1" max="5" value="5"></div>
+  </div>
+  <button onclick="saveSettings()">設定を保存</button>
+  <button onclick="renderAdmin()">一覧を更新</button>
+  <button onclick="csv()">CSVを書き出す</button>
+  <button class="danger" onclick="clearData()">試作データを全削除</button>
+  <div id="adminData"></div>
+  <button class="secondary" onclick="show('home')">トップへ戻る</button>
 </section>
 
 
@@ -270,26 +256,18 @@ if (id === 'admin') renderAdmin();
 
 function data() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e) { return []; } }
 
-function settings() { try { return JSON.parse(localStorage.getItem(SKEY) || '{"work":25,"task":5}'); } catch(e) { return {work:25, task:5}; } }
+function settings() { try { return JSON.parse(localStorage.getItem(SKEY) || '{"task":5}'); } catch(e) { return {task:5}; } }
 
 
+
+function settings() { try { return JSON.parse(localStorage.getItem(SKEY) || '{"task":5}'); } catch(e) { return {task:5}; } }
 
 function saveSettings() {
-
-let w = Math.max(1, Math.min(120, Number($('workmin').value) || 25));
-
-let t = Math.max(1, Math.min(5, Number($('taskmin').value) || 5));
-
-localStorage.setItem(SKEY, JSON.stringify({work: w, task: t}));
-
-$('workmin').value = w;
-
-$('taskmin').value = t;
-
-alert('設定を保存しました。');
-
+  let t = Math.max(1, Math.min(5, Number($('taskmin').value) || 5));
+  localStorage.setItem(SKEY, JSON.stringify({task: t}));
+  $('taskmin').value = t;
+  alert('設定を保存しました。');
 }
-
 
 
 function begin() {
@@ -1058,28 +1036,28 @@ cb();
 
 
 function startWork() {
+  stop();
+  stage = '実際の作業';
+  workStart = Date.now();
+  $('title').textContent = '実際の作業';
+  $('caption').textContent = '作業が終わったら「作業を終了する」ボタンを押してください';
+  $('timer').textContent = '00:00';
+  $('progress').textContent = '計測中';
+  $('body').innerHTML =
+    '<p>普段の作業を行ってください。システムは経過時間を計測するだけで、作業内容や画面操作は監視しません。</p>' +
+    '<button onclick="finishWork()">作業を終了する</button>';
 
-stage = '実際の作業';
-
-workStart = Date.now();
-
-$('title').textContent = '実際の作業';
-
-$('caption').textContent = '設定時間が経過するまで作業してください';
-
-$('body').innerHTML = '<p>普段の作業を行ってください。システムは時間を計測するだけで、作業内容や画面操作は監視しません。</p><div class="notice">設定時間：' + session.settings.work + '分</div>';
-
-
-startTimer(session.settings.work, () => {
-
-session.workEnded = new Date().toISOString();
-
-rating('実際の作業中の集中度', '今回の作業時間中、どの程度集中できていたと感じましたか？', () => moodSurvey('作業後', () => startTask('作業後')));
-
-});
-
+  interval = setInterval(() => {
+    let elapsedSec = (Date.now() - workStart) / 1000;
+    $('timer').textContent = fmt(elapsedSec);
+  }, 200);
 }
 
+function finishWork() {
+  stop();
+  session.workEnded = new Date().toISOString();
+  rating('実際の作業中の集中度', '今回の作業時間中、どの程度集中できていたと感じましたか？', () => moodSurvey('作業後', () => startTask('作業後')));
+}
 
 
 function direction(delta, epsilon = 0) {
@@ -1482,17 +1460,10 @@ function ms(v) { return v == null ? '—' : Math.round(v) + 'ミリ秒'; }
 
 
 function renderAdmin() {
-
-let a = data();
-
-$('adminData').innerHTML = '<p>保存件数：' + a.length + '件（完了 ' + a.filter(x => x.status === '完了').length + '件／中断 ' + a.filter(x => x.status === '中断').length + '件）</p>' + (a.length ? '<div style="overflow-x:auto"><table><tr><th>参加者番号</th><th>状態</th><th>開始日時</th><th>作業時間</th><th>作業前正答率</th><th>作業後正答率</th></tr>' + a.map(x => '<tr><td>' + esc(x.participant) + '</td><td>' + x.status + '</td><td>' + new Date(x.started).toLocaleString('ja-JP') + '</td><td>' + x.settings.work + '分</td><td>' + pct(x.stages['作業前']?.metrics?.accuracy) + '</td><td>' + pct(x.stages['作業後']?.metrics?.accuracy) + '</td></tr>').join('') + '</table></div>' : '<p class="muted">まだデータはありません。</p>');
-
-$('workmin').value = settings().work;
-
-$('taskmin').value = settings().task;
-
+  let a = data();
+  $('adminData').innerHTML = '<p>保存件数：' + a.length + '件（完了 ' + a.filter(x => x.status === '完了').length + '件／中断 ' + a.filter(x => x.status === '中断').length + '件）</p>' + (a.length ? '<div style="overflow-x:auto"><table><tr><th>参加者番号</th><th>状態</th><th>開始日時</th><th>作業前正答率</th><th>作業後正答率</th></tr>' + a.map(x => '<tr><td>' + esc(x.participant) + '</td><td>' + x.status + '</td><td>' + new Date(x.started).toLocaleString('ja-JP') + '</td><td>' + pct(x.stages['作業前']?.metrics?.accuracy) + '</td><td>' + pct(x.stages['作業後']?.metrics?.accuracy) + '</td></tr>').join('') + '</table></div>' : '<p class="muted">まだデータはありません。</p>');
+  $('taskmin').value = settings().task;
 }
-
 
 
 function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
