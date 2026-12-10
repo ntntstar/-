@@ -1082,72 +1082,121 @@ return (session.moods || []).find(x => x.stage === which)?.scores || null;
 
 
 
+
+// 変化の方向を判定
+function direction(delta, epsilon = 0) {
+  if (delta == null || !Number.isFinite(delta)) return '判定不可';
+  if (delta > epsilon) return '改善';
+  if (delta < -epsilon) return '低下';
+  return '変化なし';
+}
+
+// 客観的パフォーマンスの判定
 function objectiveProfile(pre, post) {
+  if (
+    pre.accuracy == null || post.accuracy == null ||
+    pre.median == null || post.median == null ||
+    pre.iqr == null || post.iqr == null
+  ) {
+    return {
+      label: '判定保留',
+      accuracy: '判定不可',
+      speed: '判定不可',
+      : '判定不可',
+      detail: '比較に必要なデータが不足しています。'
+    };
+  }
 
-if (pre.accuracy == null || post.accuracy == null || pre.median == null || post.median == null || pre.iqr == null || post.iqr == null) {
+  // 正答率：3ポイント
+  const accuracy = direction(
+    post.accuracy - pre.accuracy,
+    0.03
+  );
 
-return {label:'判定保留', detail:'比較に必要な指標が不足しています。'};
+  // 回答時間中央値：5%以上（最低50ms）
+  const speedThreshold = Math.max(50, pre.median * 0.05);
+  const speed = direction(
+    pre.median - post.median,
+    speedThreshold
+  );
 
+  // IQR：10%以上（最低50ms）
+  const stabilityThreshold = Math.max(50, pre.iqr * 0.10);
+  const stability = direction(
+    pre.iqr - post.iqr,
+    stabilityThreshold
+  );
+
+  // 正答率と速度を主判定に使用
+  let label;
+
+  if (
+    (accuracy === '改善' && ['改善', '変化なし'].includes(speed)) ||
+    (speed === '改善' && accuracy === '変化なし')
+  ) {
+    label = '改善';
+  } else if (
+    (accuracy === '低下' && ['低下', '変化なし'].includes(speed)) ||
+    (speed === '低下' && accuracy === '変化なし')
+  ) {
+    label = '低下';
+  } else if (
+    accuracy === '変化なし' && speed === '変化なし'
+  ) {
+    label = '変化なし';
+  } else {
+    label = '混在・判断保留';
+  }
+
+  return {
+    label,
+    accuracy,
+    speed,
+    stability,
+    detail:
+      `正答率：${accuracy}、回答時間：${speed}、` +
+      `回答時間の安定性：${stability}`
+  };
 }
 
-const da = post.accuracy - pre.accuracy;
 
-const dr = post.median - pre.median;
 
-const di = post.iqr - pre.iqr;
 
-// 正答率の上昇とRT/IQRの低下を望ましい方向として扱う。
 
-// 指標が食い違う場合は単一の良否にまとめない。
-
-if (da >= 0 && dr <= 0 && di <= 0 && (da > 0 || dr < 0 || di < 0)) {
-
-return {label:'改善傾向', detail:'正答率・回答時間中央値・回答時間のばらつきが、全体として改善方向または維持方向を示しています。'};
-
+// 変化の方向を判定
+function direction(delta, epsilon = 0) {
+  if (delta == null || !Number.isFinite(delta)) return '判定不可';
+  if (delta > epsilon) return '改善';
+  if (delta < -epsilon) return '低下';
+  return '変化なし';
 }
 
-if (da <= 0 && dr >= 0 && di >= 0 && (da < 0 || dr > 0 || di > 0)) {
-
-return {label:'低下傾向', detail:'正答率・回答時間中央値・回答時間のばらつきが、全体として低下方向または維持方向を示しています。'};
-
-}
-
-if (da === 0 && dr === 0 && di === 0) {
-
-return {label:'大きな変化なし', detail:'今回比較した3指標では数値上の変化がありませんでした。'};
-
-}
-
-return {label:'混在・判断保留', detail:'指標によって変化の方向が異なります。単純に改善・低下とは判断できません。'};
-
-}
-
+// 客観的パフォーマンスの判定
 
 
 function comparisonComment(subjectiveDelta, profile) {
+  const sd = direction(subjectiveDelta, 1);
 
-const sd = direction(subjectiveDelta);
+  if (profile.label === '判定保留' || sd === '判定不可') {
+    return '比較に必要なデータが不足しています。各指標を個別に確認してください。';
+  }
 
-if (profile.label === '改善傾向' && sd === '上昇') {
+  if (profile.label === '改善' && sd === '改善') {
+    return '主観的な集中度と課題遂行パフォーマンスは、ともに改善方向を示しました。';
+  }
 
-return '主観的な集中度と課題遂行パフォーマンスは、どちらも上昇する方向を示しました。';
+  if (profile.label === '低下' && sd === '低下') {
+    return '主観的な集中度と課題遂行パフォーマンスは、ともに低下方向を示しました。';
+  }
 
-}
+  if (
+    (profile.label === '改善' && sd === '低下') ||
+    (profile.label === '低下' && sd === '改善')
+  ) {
+    return '主観的な集中の実感と課題遂行パフォーマンスは異なる方向を示しました。両者を分けて振り返ってみましょう。';
+  }
 
-if (profile.label === '低下傾向' && sd === '低下') {
-
-return '主観的な集中度と課題遂行パフォーマンスは、どちらも低下する方向を示しました。';
-
-}
-
-if ((profile.label === '改善傾向' && sd === '低下') || (profile.label === '低下傾向' && sd === '上昇')) {
-
-return '主観的な集中度と課題遂行パフォーマンスは異なる方向を示しました。本人の感覚と課題結果を分けて振り返ることができます。';
-
-}
-
-return '今回の結果だけでは、主観的な集中度と課題遂行パフォーマンスの関係を明確に分類できません。各指標を個別に確認してください。';
-
+  return '主観的な集中度または課題遂行パフォーマンスに明確な変化は確認できませんでした。';
 }
 
 
@@ -1171,6 +1220,73 @@ function moodResultHtml(preMood, postMood) {
   }).join('') + '</div>';
 }
 
+
+function generateSupport(profile, preMood, postMood) {
+  if (!preMood || !postMood) {
+    return '気分状態のデータが不足しています。';
+  }
+
+  const changes = {
+    valence: postMood.valence - preMood.valence,
+    energy: postMood.energy - preMood.energy,
+    calmness: postMood.calmness - preMood.calmness
+  };
+
+  // 0.5点以上の低下を検出
+  const declined = {
+    valence: changes.valence <= -0.5,
+    energy: changes.energy <= -0.5,
+    calmness: changes.calmness <= -0.5
+  };
+
+  const messages = [];
+
+  if (profile.label === '低下') {
+    if (declined.energy) {
+      messages.push(
+        '活力が低下しています。疲労や眠気を感じていなかったか振り返り、必要に応じて休憩を検討しましょう。'
+      );
+    }
+
+    if (declined.calmness) {
+      messages.push(
+        '落ち着きが低下しています。焦りや緊張がなかったか振り返り、作業環境や目標設定を見直してみましょう。'
+      );
+    }
+
+    if (declined.valence) {
+      messages.push(
+        '気分の状態が低下しています。作業内容や進め方に負担を感じていなかったか振り返ってみましょう。'
+      );
+    }
+
+    if (messages.length === 0) {
+      messages.push(
+        '気分状態には明確な低下が見られませんが、課題の結果は低下方向です。課題への慣れや回答方法、作業内容なども振り返ってみましょう。'
+      );
+    }
+  }
+
+  else if (profile.label === '改善') {
+    if (Object.values(declined).some(Boolean)) {
+      messages.push(
+        '課題の結果は改善方向ですが、一部の気分状態は低下しています。課題の成績だけでなく、作業中の負担感にも注意してみましょう。'
+      );
+    } else {
+      messages.push(
+        '課題の結果は改善方向です。今回の作業で良かった環境や取り組み方を振り返り、次回にも活用してみましょう。'
+      );
+    }
+  }
+
+  else {
+    messages.push(
+      '課題の結果から明確な改善・低下は判断できません。気分状態や回答時間の推移も参考に、作業方法を振り返ってみましょう。'
+    );
+  }
+
+  return messages.join('<br><br>');
+}
 
 
 function finishSession() {
@@ -1234,7 +1350,30 @@ return '作業前後で、回答時間のばらつきに大きな変化は見ら
 })();
 
 
+const supportText = generateSupport(
+  profile,
+  preMood,
+  postMood
+);
 
+const comparisonHtml =
+  '<div class="result-section">' +
+  '<h3>4. 主観的集中度と課題パフォーマンスの比較</h3>' +
+  '<p><b>課題パフォーマンス：</b>' +
+  profile.label + '</p>' +
+  '<p>' + profile.detail + '</p>' +
+  '<p><b>主観・客観の比較：</b>' +
+  comparisonComment(subjectiveDelta, profile) +
+  '</p>' +
+  '<p class="muted">正答率と回答時間中央値を主判定に使用し、回答時間のIQRは安定性の補助指標として扱っています。課題パフォーマンスは集中状態そのものを直接測定するものではありません。</p>' +
+  '</div>';
+
+const supportHtml =
+  '<div class="result-section">' +
+  '<h3>5. あなたへの振り返りのヒント</h3>' +
+  '<p>' + supportText + '</p>' +
+  '<p>今回の結果を踏まえ、次回の作業時間や休憩の取り方、作業環境について、試してみたいことを考えてみましょう。</p>' +
+  '</div>';
 $('results').innerHTML =
 
 '<div class="result-section"><h3>1. 主観的な集中度</h3><div class="result-grid">' +
@@ -1271,25 +1410,9 @@ accuracyBar('作業前', pre.accuracy) + accuracyBar('作業後', post.accuracy)
 
 moodResultHtml(preMood, postMood) + '</div>' +
 
+comparisonHtml + supportHtml;
 
 
-'<div class="result-section"><h3>4. 簡易判定</h3><p><b>課題パフォーマンス：</b> ' + profile.label + '</p><p>' + profile.detail + '</p>' +
-
-'<p><b>主観・客観の比較：</b> ' + comparisonComment(subjectiveDelta, profile) + '</p>' +
-
-'<p class="muted">この判定は今回の作業前後における数値の方向を整理した試作ルールです。課題パフォーマンスは集中状態そのものを直接測定するものではなく、作業の因果的な影響を示すものでもありません。</p></div>' +
-
-
-
-'<div class="result-section"><h3>5. 振り返りのヒント</h3><p>' +
-
-(postMood && preMood && postMood.energy < preMood.energy
-
-? '作業後は活力の尺度が作業前より低くなっています。作業中に疲れや負担を感じていなかったか、振り返ってみましょう。'
-
-: '気分状態の変化も参考にしながら、作業中の感覚と認知課題の結果を振り返ってみましょう。') +
-
-'</p><p>今回の結果を踏まえ、次回の作業時間や休憩の取り方、作業環境について、試してみたいことがあるか考えてみてください。</p></div>';
 
 
 
