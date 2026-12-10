@@ -260,8 +260,6 @@ function settings() { try { return JSON.parse(localStorage.getItem(SKEY) || '{"t
 
 
 
-function settings() { try { return JSON.parse(localStorage.getItem(SKEY) || '{"task":5}'); } catch(e) { return {task:5}; } }
-
 function saveSettings() {
   let t = Math.max(1, Math.min(5, Number($('taskmin').value) || 5));
   localStorage.setItem(SKEY, JSON.stringify({task: t}));
@@ -1039,6 +1037,7 @@ function startWork() {
   stop();
   stage = '実際の作業';
   workStart = Date.now();
+  session.workStarted = new Date(workStart).toISOString();
   $('title').textContent = '実際の作業';
   $('caption').textContent = '作業が終わったら「作業を終了する」ボタンを押してください';
   $('timer').textContent = '00:00';
@@ -1056,21 +1055,14 @@ function startWork() {
 function finishWork() {
   stop();
   session.workEnded = new Date().toISOString();
+  session.workDurationMinutes = session.workStarted
+    ? (Date.parse(session.workEnded) - Date.parse(session.workStarted)) / 60000
+    : null;
   rating('実際の作業中の集中度', '今回の作業時間中、どの程度集中できていたと感じましたか？', () => moodSurvey('作業後', () => startTask('作業後')));
 }
 
 
-function direction(delta, epsilon = 0) {
 
-if (delta == null || !Number.isFinite(delta)) return '判定不可';
-
-if (delta > epsilon) return '上昇';
-
-if (delta < -epsilon) return '低下';
-
-return '変化なし';
-
-}
 
 
 
@@ -1093,43 +1085,33 @@ function direction(delta, epsilon = 0) {
 
 // 客観的パフォーマンスの判定
 function objectiveProfile(pre, post) {
+  // 主判定は正答率と回答時間中央値で行う。IQRは補助指標のため、
+  // IQRが算出できなくても主判定は継続する。
   if (
     pre.accuracy == null || post.accuracy == null ||
-    pre.median == null || post.median == null ||
-    pre.iqr == null || post.iqr == null
+    pre.median == null || post.median == null
   ) {
     return {
       label: '判定保留',
       accuracy: '判定不可',
       speed: '判定不可',
-      : '判定不可',
-      detail: '比較に必要なデータが不足しています。'
+      stability: '判定不可',
+      detail: '正答率または回答時間中央値が不足しているため、比較できません。'
     };
   }
 
-  // 正答率：3ポイント
-  const accuracy = direction(
-    post.accuracy - pre.accuracy,
-    0.03
-  );
+  const accuracy = direction(post.accuracy - pre.accuracy, 0.03);
 
-  // 回答時間中央値：5%以上（最低50ms）
   const speedThreshold = Math.max(50, pre.median * 0.05);
-  const speed = direction(
-    pre.median - post.median,
-    speedThreshold
-  );
+  const speed = direction(pre.median - post.median, speedThreshold);
 
-  // IQR：10%以上（最低50ms）
-  const stabilityThreshold = Math.max(50, pre.iqr * 0.10);
-  const stability = direction(
-    pre.iqr - post.iqr,
-    stabilityThreshold
-  );
+  let stability = '判定不可';
+  if (pre.iqr != null && post.iqr != null) {
+    const stabilityThreshold = Math.max(50, pre.iqr * 0.10);
+    stability = direction(pre.iqr - post.iqr, stabilityThreshold);
+  }
 
-  // 正答率と速度を主判定に使用
   let label;
-
   if (
     (accuracy === '改善' && ['改善', '変化なし'].includes(speed)) ||
     (speed === '改善' && accuracy === '変化なし')
@@ -1140,9 +1122,7 @@ function objectiveProfile(pre, post) {
     (speed === '低下' && accuracy === '変化なし')
   ) {
     label = '低下';
-  } else if (
-    accuracy === '変化なし' && speed === '変化なし'
-  ) {
+  } else if (accuracy === '変化なし' && speed === '変化なし') {
     label = '変化なし';
   } else {
     label = '混在・判断保留';
@@ -1163,13 +1143,6 @@ function objectiveProfile(pre, post) {
 
 
 
-// 変化の方向を判定
-function direction(delta, epsilon = 0) {
-  if (delta == null || !Number.isFinite(delta)) return '判定不可';
-  if (delta > epsilon) return '改善';
-  if (delta < -epsilon) return '低下';
-  return '変化なし';
-}
 
 // 客観的パフォーマンスの判定
 
@@ -1594,68 +1567,90 @@ function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 
 
 function csv() {
+  const records = data();
+  if (!records.length) {
+    alert('書き出すデータがありません。');
+    return;
+  }
 
-let a = data();
+  const header = [
+    '測定番号','参加者番号','状態','開始日時','終了日時','作業時間_分',
+    '作業前課題中集中度','実際の作業中集中度','作業後課題中集中度',
+    '作業前_回答数','作業前_正答率','作業前_正答試行回答時間中央値_ms',
+    '作業後_回答数','作業後_正答率','作業後_正答試行回答時間中央値_ms',
+    '作業前_IQR_ms','作業前_1分あたり正答数','作業後_IQR_ms','作業後_1分あたり正答数',
+    '作業前_快不快','作業前_活力','作業前_平静さ',
+    '作業後_快不快','作業後_活力','作業後_平静さ',
+    '質問項目','質問回答','回答理由',
+    '課題段階','問題番号','提示金額','境界x','境界y',
+    '分類カテゴリ','距離区分','課題回答','正誤','回答時間_ms'
+  ];
 
-if (!a.length) { alert('書き出すデータがありません。'); return; }
+  const rows = [header];
+  records.forEach(s => {
+    const pre = s.stages?.['作業前']?.metrics || {};
+    const post = s.stages?.['作業後']?.metrics || {};
+    const ratingValue = item => s.ratings?.find(x => x.item === item)?.value ?? '';
+    const moodValue = (stageName, key) =>
+      s.moods?.find(m => m.stage === stageName)?.scores?.[key] ?? '';
+    const workMinutes = s.workDurationMinutes ??
+      (s.workStarted && s.workEnded
+        ? (Date.parse(s.workEnded) - Date.parse(s.workStarted)) / 60000
+        : '');
 
-let rows = [['測定番号','参加者番号','状態','開始日時','終了日時','作業時間_分','作業前課題中集中度','実際の作業中集中度','作業後課題中集中度','作業前_回答数','作業前_正答率','作業前_正答試行回答時間中央値_ms','作業後_回答数','作業後_正答率','作業後_正答試行回答時間中央値_ms','作業前_IQR_ms','作業前_1分あたり正答数','作業後_IQR_ms','作業後_1分あたり正答数','作業前_快不快','作業前_活力','作業前_平静さ','作業後_快不快','作業後_活力','作業後_平静さ','質問項目','質問回答','回答理由','課題段階','問題番号','提示金額','境界x','境界y','分類カテゴリ','距離区分','課題回答','正誤','回答時間_ms']];
+    const base = [
+      s.id ?? '', s.participant ?? '', s.status ?? '', s.started ?? '', s.ended ?? '',
+      workMinutes,
+      ratingValue('作業前認知課題の集中度'),
+      ratingValue('実際の作業中の集中度'),
+      ratingValue('作業後認知課題の集中度'),
+      pre.n ?? 0, pre.accuracy ?? '', pre.median ?? '',
+      post.n ?? 0, post.accuracy ?? '', post.median ?? '',
+      pre.iqr ?? '', pre.correctPerMinute ?? '',
+      post.iqr ?? '', post.correctPerMinute ?? '',
+      moodValue('作業前','valence'), moodValue('作業前','energy'), moodValue('作業前','calmness'),
+      moodValue('作業後','valence'), moodValue('作業後','energy'), moodValue('作業後','calmness')
+    ];
 
+    (s.ratings || []).forEach(r => {
+      rows.push([...base, r.item ?? '', r.value ?? '', r.reason ?? '',
+        '', '', '', '', '', '', '', '', '', '']);
+    });
 
-a.forEach(s => {
+    (s.moods || []).forEach(m => {
+      Object.entries(m.items || {}).forEach(([key, value]) => {
+        rows.push([...base, `${m.stage}_気分_${key}`, value, '',
+          '', '', '', '', '', '', '', '', '', '']);
+      });
+    });
 
-let pre = s.stages['作業前']?.metrics || {}, post = s.stages['作業後']?.metrics || {};
+    Object.values(s.stages || {}).forEach(st => {
+      (st.responses || []).forEach(r => {
+        rows.push([...base, '', '', '', r.stage ?? '', r.question ?? '',
+          r.amount ?? '', r.x ?? '', r.y ?? '', r.category ?? '',
+          r.distanceType ?? '', r.answer ?? '', r.correct ? '正解' : '不正解',
+          r.rt ?? '']);
+      });
+    });
 
-let base = [
+    if (!(s.ratings || []).length &&
+        !(s.moods || []).length &&
+        !Object.values(s.stages || {}).some(st => (st.responses || []).length)) {
+      rows.push([...base, ...Array(13).fill('')]);
+    }
+  });
 
-s.id, s.participant, s.status, s.started, s.ended || '', s.settings.work,
+  const csvText = '\ufeff' + rows.map(row =>
+    row.map(value => '"' + String(value ?? '').replace(/"/g, '""') + '"').join(',')
+  ).join('\r\n');
 
-s.ratings.find(x => x.item === '作業前認知課題の集中度')?.value || '',
-
-s.ratings.find(x => x.item === '実際の作業中の集中度')?.value || '',
-
-s.ratings.find(x => x.item === '作業後認知課題の集中度')?.value || '',
-
-pre.n || 0, pre.accuracy ?? '', pre.median ?? '',
-
-post.n || 0, post.accuracy ?? '', post.median ?? '',
-
-pre.iqr ?? '', pre.correctPerMinute ?? '', post.iqr ?? '', post.correctPerMinute ?? '',
-
-moodFor('作業前')?.valence ?? '', moodFor('作業前')?.energy ?? '', moodFor('作業前')?.calmness ?? '',
-
-moodFor('作業後')?.valence ?? '', moodFor('作業後')?.energy ?? '', moodFor('作業後')?.calmness ?? ''
-
-];
-
-s.ratings.forEach(r => rows.push([...base, r.item, r.value, r.reason, '', '', '', '', '', '', '', '', '', '']));
-
-(s.moods || []).forEach(m => Object.entries(m.items || {}).forEach(([key,value]) => rows.push([...base, m.stage + '_気分_' + key, value, '', '', '', '', '', '', '', '', '', '', ''])));
-
-Object.values(s.stages).forEach(st => (st.responses || []).forEach(r => rows.push([...base, '', '', '', r.stage, r.question, r.amount ?? '', r.x ?? '', r.y ?? '', r.category ?? '', r.distanceType ?? '', r.answer, r.correct ? '正解' : '不正解', r.rt])));
-
-if (!s.ratings.length) rows.push([...base, '', '', '', '', '', '', '', '', '', '', '', '', '']);
-
-});
-
-
-
-let text = '\ufeff' + rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
-
-let blob = new Blob([text], {type: 'text/csv;charset=utf-8'});
-
-let url = URL.createObjectURL(blob);
-
-let aTag = document.createElement('a');
-
-aTag.href = url;
-
-aTag.download = '集中状態測定データ.csv';
-
-aTag.click();
-
-URL.revokeObjectURL(url);
-
+  const blob = new Blob([csvText], {type: 'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const aTag = document.createElement('a');
+  aTag.href = url;
+  aTag.download = '集中状態測定データ.csv';
+  aTag.click();
+  URL.revokeObjectURL(url);
 }
 
 
@@ -1673,5 +1668,3 @@ renderAdmin();
 }
 
 </script>
-
-
