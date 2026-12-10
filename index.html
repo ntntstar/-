@@ -1,160 +1,83 @@
 <!doctype html>
-
 <html lang="ja">
-
 <head>
-
 <meta charset="utf-8">
-
 <meta name="viewport" content="width=device-width,initial-scale=1">
-
 <title>集中状態管理支援システム（試作版）</title>
-
-<!-- グラフ描画用のChart.js CDN -->
-
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
 <style>
-
 body{font-family:system-ui,"Meiryo",sans-serif;background:#f4f6fa;color:#18243a;margin:0;line-height:1.6}
-
 header{background:#172b4d;color:white;padding:18px}
-
 main{max-width:900px;margin:20px auto;padding:0 14px}
-
 .card{background:white;border:1px solid #dbe2ed;border-radius:12px;padding:20px;margin:14px 0}
-
 h1{font-size:1.25rem;margin:0}
-
 h2{font-size:1.2rem;margin-top:0}
-
 .muted{color:#637083;font-size:.9rem}
-
 .hidden{display:none!important}
-
 button{background:#3159a6;color:white;border:0;border-radius:8px;padding:10px 15px;font:inherit;cursor:pointer;margin:4px}
-
 button.secondary{background:#e8edf5;color:#23324a}
-
 button.danger{background:#9f352e}
-
 input,textarea{font:inherit;padding:9px;border:1px solid #b8c4d5;border-radius:7px;width:100%;box-sizing:border-box}
-
 label{display:block;font-weight:600;margin:10px 0 4px}
-
 .row{display:flex;gap:10px;flex-wrap:wrap}
-
 .row>*{flex:1 1 180px}
-
 .notice{background:#edf2ff;border: 1px solid #3159a6;border-radius:8px;padding:16px;margin:10px 0}
-
 .warning{background:#fff1e8;color:#7c2d12;padding:12px;border-radius:8px}
-
 .timer{font-size:2.4rem;font-weight:700;text-align:center}
-
 .choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
-
 .choices button{background:#3159a6;color:white;min-height:55px;font-weight:bold;font-size:1.1rem;border-radius:8px}
-
 .choices button:hover{background:#23427d}
-
 .scale{display:flex;flex-wrap:wrap;gap:8px}
-
 .scale label{flex:1 1 120px;border:1px solid #dbe2ed;border-radius:8px;padding:8px;font-weight:400}
-
 .scale input{width:auto}
-
 table{width:100%;border-collapse:collapse;font-size:.9rem}
-
 th,td{text-align:left;padding:8px;border-bottom:1px solid #dbe2ed}
-
 th{background:#f2f5fa}
-
 .metric{font-size:1.4rem;font-weight:700}
-
 .chart-container{position:relative;width:100%;height:300px;margin:20px 0}
-
 .condition-badge{background:#e0e8f9;color:#1d3a70;padding:6px 12px;border-radius:6px;font-weight:bold;display:inline-block;margin:6px 0}
-
 .amount-display{font-size:1.8rem;font-weight:bold;color:#172b4d;margin:10px 0;text-align:center;background:#fff;padding:10px;border-radius:8px;border:1px dashed #b8c4d5}
-
 .mood-item{border:1px solid #dbe2ed;border-radius:8px;padding:12px;margin:10px 0;background:#fbfcfe}
-
 .mood-item p{margin:0 0 8px;font-weight:600}
-
 .result-section{border:1px solid #dbe2ed;border-radius:10px;padding:14px;margin:14px 0;background:#fff}
-
 .result-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
-
 .result-metric{background:#f6f8fc;border-radius:8px;padding:12px}
-
 .result-metric .metric{font-size:1.25rem}
-
-
-
 .accuracy-compare{display:grid;gap:9px;margin-top:12px}
-
 .accuracy-row{display:grid;grid-template-columns:86px 1fr 58px;gap:8px;align-items:center;font-size:.92rem}
-
 .accuracy-track{height:12px;background:#e8edf5;border-radius:99px;overflow:hidden}
-
 .accuracy-fill{height:100%;background:#4778bd;border-radius:99px}
-
 .stability-note{margin-top:10px;padding:10px 12px;background:#f6f8fc;border-radius:8px}
-
-
-
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.85rem;font-weight:700}
+.tag-over{background:#fff1e8;color:#9a3412}
+.tag-under{background:#e0f2fe;color:#075985}
+.tag-match{background:#dcfce7;color:#166534}
+.tag-neutral{background:#eef2f7;color:#334155}
 footer{text-align:center;color:#637083;padding:20px}
-
 </style>
-
 </head>
-
 <body>
-
 <header>
-
 <h1>集中状態管理支援システム</h1>
-
 <div class="muted" style="color:#dce5f4">試作版 — 主観的集中度・気分状態・課題パフォーマンスを記録します</div>
-
 </header>
-
 <main>
-
 <section id="home" class="card">
-
 <h2>利用方法</h2>
-
 <p>参加者として測定するか、研究者向け試作管理画面を開いてください。</p>
-
 <button onclick="show('login')">参加者として測定する</button>
-
 <button class="secondary" onclick="show('admin')">研究者向け管理画面</button>
-
 <div class="warning"><b>試作版：</b>データはこのブラウザー内に保存されます。複数PC間の共有、サーバー保存、安全な認証は未実装です。本番の研究データ収集には使用しないでください。</div>
-
 </section>
-
-
 
 <section id="login" class="card hidden">
-
 <h2>参加者の確認</h2>
-
 <label>参加者番号</label><input id="pid" placeholder="例：P001">
-
 <label>アクセスコード</label><input id="code" placeholder="試作版では任意の文字列">
-
 <p class="muted">試作版では入力値を識別情報として記録します。安全なアクセス制御は未実装です。</p>
-
 <button onclick="begin()">測定を開始する</button>
-
 <button class="secondary" onclick="show('home')">戻る</button>
-
 </section>
-
-
 
 <section id="admin" class="card hidden">
   <h2>研究者向け管理画面（試作）</h2>
@@ -170,95 +93,49 @@ footer{text-align:center;color:#637083;padding:20px}
   <button class="secondary" onclick="show('home')">トップへ戻る</button>
 </section>
 
-
-
 <section id="measure" class="card hidden">
-
 <div class="row">
-
 <div>
-
 <h2 id="title">測定</h2>
-
 <div id="caption" class="muted"></div>
-
 </div>
-
 <div>
-
 <div id="timer" class="timer">05:00</div>
-
 <div id="progress" class="notice" style="border:none;margin:0;padding:6px 12px;">進捗 0%</div>
-
 </div>
-
 </div>
-
 <div id="body"></div>
-
 <button class="danger" onclick="interrupt()">測定を中断して最初からやり直す</button>
-
 <p class="muted">中断した測定は未完了として記録され、やり直す場合は最初から測定します。</p>
-
 </section>
-
-
 
 <section id="complete" class="card hidden">
-
 <h2>測定が完了しました</h2>
-
 <div id="results"></div>
-
 <div class="card">
-
 <h3>認知課題の回答時間（RT）推移</h3>
-
 <p class="muted">横軸：試行（問題番号）、縦軸：回答時間（ミリ秒）</p>
-
 <div class="chart-container">
-
 <canvas id="rtChart"></canvas>
-
 </div>
-
 </div>
-
 <button onclick="show('home')">トップへ戻る</button>
-
 <button class="secondary" onclick="show('login')">もう一度測定する</button>
-
 </section>
-
 </main>
-
 <footer>集中状態管理支援システム 試作版</footer>
 
-
-
 <script>
-
 const KEY='focusPrototypeData', SKEY='focusPrototypeSettings';
-
 let session = null, interval = null, stage = '', items = [], idx = 0, responses = [], stageStart = 0, workStart = 0, targetEndTime = 0, totalDuration = 0, chartInstance = null;
-
 const $ = id => document.getElementById(id);
 
-
-
 function show(id) {
-
 ['home','login','admin','measure','complete'].forEach(k => $(k).classList.toggle('hidden', k !== id));
-
 if (id === 'admin') renderAdmin();
-
 }
-
 function data() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e) { return []; } }
-
 function settings() { try { return JSON.parse(localStorage.getItem(SKEY) || '{"task":5}'); } catch(e) { return {task:5}; } }
-
-
 
 function saveSettings() {
   let t = Math.max(1, Math.min(5, Number($('taskmin').value) || 5));
@@ -267,348 +144,157 @@ function saveSettings() {
   alert('設定を保存しました。');
 }
 
-
 function begin() {
-
 let p = $('pid').value.trim(), c = $('code').value.trim();
-
 if (!p || !c) { alert('参加者番号とアクセスコードを入力してください。'); return; }
-
 let s = settings();
-
 session = {
-
 id: '測定-' + Date.now(),
-
 participant: p,
-
 code: c,
-
 status: '測定中',
-
 started: new Date().toISOString(),
-
 settings: s,
-
 stages: {},
-
 ratings: []
-
 };
-
 session.moods = [];
-
 show('measure');
-
 moodSurvey('作業前', () => startTask('作業前'));
-
 }
-
-
 
 function stop() {
-
 if (interval) clearInterval(interval);
-
 interval = null;
-
 }
-
-
 
 function fmt(n) {
-
 n = Math.max(0, Math.ceil(n));
-
 return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
-
 }
-
-
-
-// 境界値 (x, y) の生成ルール
 
 function generateBoundaries(prevBoundary) {
-
 let attempts = 0;
-
 while (attempts < 1000) {
-
 attempts++;
-
-let x = 250 + Math.floor(Math.random() * 151); // 250~400
-
-let y = 500 + Math.floor(Math.random() * 151); // 500~650
-
-
-let range1 = x - 100; // 第1分類幅 (100~x未満)
-
-let range2 = y - x; // 第2分類幅 (x~y)
-
-let range3 = 800 - y; // 第3分類幅 (yより大きい~800)
-
-
-// 各分類幅が150~300円、xとyの間隔>=150円
-
+let x = 250 + Math.floor(Math.random() * 151);
+let y = 500 + Math.floor(Math.random() * 151);
+let range1 = x - 100;
+let range2 = y - x;
+let range3 = 800 - y;
 if (range1 >= 150 && range1 <= 300 &&
-
 range2 >= 150 && range2 <= 300 &&
-
 range3 >= 150 && range3 <= 300) {
-
-
-// 直前と同じ組み合わせが連続しないようにチェック
-
 if (!prevBoundary || prevBoundary.x !== x || prevBoundary.y !== y) {
-
 return { x, y };
-
 }
-
 }
-
 }
-
-return { x: 300, y: 550 }; // フォールバック
-
+return { x: 300, y: 550 };
 }
-
-
-
-// 指定の境界・分類区分・距離区分を満たす金額を生成
 
 function generateAmount(x, y, category, distanceType, prevAmount) {
-
-// 距離区分: 近い (10~30円), 中程度 (40~70円), 遠い (80~120円)
-
 let distMin, distMax;
-
 if (distanceType === '近い') { distMin = 10; distMax = 30; }
-
 else if (distanceType === '中程度') { distMin = 40; distMax = 70; }
-
-else { distMin = 80; distMax = 120; } // 遠い
-
-
+else { distMin = 80; distMax = 120; }
 
 let candidateAmounts = [];
-
-
-
-if (category === 1) { // 第1分類: 100 <= amt < x (基準境界: x)
-
+if (category === 1) {
 for (let d = distMin; d <= distMax; d++) {
-
 let amt = x - d;
-
 if (amt >= 100 && amt < x) candidateAmounts.push(amt);
-
 }
-
-} else if (category === 2) { // 第2分類: x <= amt <= y (基準境界: x または y)
-
+} else if (category === 2) {
 for (let d = distMin; d <= distMax; d++) {
-
-let amt1 = x + d; // x側の境界より大きい
-
+let amt1 = x + d;
 if (amt1 >= x && amt1 <= y) candidateAmounts.push(amt1);
-
-let amt2 = y - d; // y側の境界より小さい
-
+let amt2 = y - d;
 if (amt2 >= x && amt2 <= y) candidateAmounts.push(amt2);
-
 }
-
-} else { // 第3分類: y < amt <= 800 (基準境界: y)
-
+} else {
 for (let d = distMin; d <= distMax; d++) {
-
 let amt = y + d;
-
 if (amt > y && amt <= 800) candidateAmounts.push(amt);
-
 }
-
 }
-
-
-
-// 直前と同じ金額を除外
 
 let filtered = candidateAmounts.filter(a => a !== prevAmount);
-
 if (filtered.length > 0) {
-
 return filtered[Math.floor(Math.random() * filtered.length)];
-
 } else if (candidateAmounts.length > 0) {
-
 return candidateAmounts[Math.floor(Math.random() * candidateAmounts.length)];
-
 }
-
-
-
-// フォールバック生成
 
 if (category === 1) return Math.max(100, x - 20);
-
 if (category === 2) return Math.round((x + y) / 2);
-
 return Math.min(800, y + 20);
-
 }
-
-
-
-// 9パターンの組み合わせの出題プールを作成・バランス考慮シャッフル
 
 function makeItems() {
-
 let categories = [1, 2, 3];
-
 let distances = ['近い', '中程度', '遠い'];
-
-
-// 9つの組み合わせのブロックを作成 (500個生成するため複数ブロック生成)
-
 let baseCombo = [];
-
 categories.forEach(c => {
-
 distances.forEach(d => {
-
 baseCombo.push({ category: c, distanceType: d });
-
 });
-
 });
-
-
 
 let rawList = [];
-
 while (rawList.length < 500) {
-
-// 9パターンをシャッフルして追加
-
 let block = [...baseCombo].sort(() => Math.random() - 0.5);
-
 rawList.push(...block);
-
 }
-
-
 
 let itemsList = [];
-
 let prevBoundary = null;
-
 let prevAmount = null;
 
-
-
 for (let i = 0; i < 500; i++) {
-
 let combo = rawList[i];
-
 let boundary = generateBoundaries(prevBoundary);
-
 let amount = generateAmount(boundary.x, boundary.y, combo.category, combo.distanceType, prevAmount);
-
-
-
 let correct = combo.category === 1 ? 'x円未満' : combo.category === 2 ? 'x円以上y円以下' : 'y円より大きい';
-
-
-
 itemsList.push({
-
 amount,
-
 x: boundary.x,
-
 y: boundary.y,
-
 category: combo.category,
-
 distanceType: combo.distanceType,
-
 correct
-
 });
-
-
-
 prevBoundary = boundary;
-
 prevAmount = amount;
-
 }
-
-
 
 return itemsList;
-
 }
-
-
 
 function startTimer(durationMinutes, onFinish) {
-
 stop();
-
 totalDuration = durationMinutes * 60;
-
 targetEndTime = Date.now() + totalDuration * 1000;
-
-
 updateTimerDisplay();
-
 interval = setInterval(() => {
-
 let now = Date.now();
-
 let left = (targetEndTime - now) / 1000;
-
 let elapsed = totalDuration - left;
-
 let pctVal = Math.min(100, Math.max(0, Math.round((elapsed / totalDuration) * 100)));
-
-
 $('timer').textContent = fmt(left);
-
 $('progress').textContent = '進捗 ' + pctVal + '%';
-
-
-
 if (left <= 0) {
-
 stop();
-
 onFinish();
-
 }
-
 }, 200);
-
 }
-
-
 
 function updateTimerDisplay() {
-
 $('timer').textContent = fmt(totalDuration);
-
 $('progress').textContent = '進捗 0%';
-
 }
 
-
-
-
-// 気分の6項目（試作版・6段階評価）：3尺度を各2項目で確認する。
-// 左側を1、右側を6とし、各尺度を1〜6点にそろえる（6段階の逆転は 7 - 回答値）。
 const MOOD_ITEMS = [
   {
     key: 'tired_alert',
@@ -717,321 +403,142 @@ function submitMood(which) {
   if (cb) cb();
 }
 
-
-
-  
-
-
 function startTask(which) {
-
 stage = which;
-
 idx = 0;
-
 responses = [];
-
-
-// デモ問題（第0問）を1問作成して先頭に追加
-
 let demoBoundary = generateBoundaries(null);
-
 let demoAmount = generateAmount(demoBoundary.x, demoBoundary.y, 2, '中程度', null);
-
 let demoItem = {
-
 amount: demoAmount,
-
 x: demoBoundary.x,
-
 y: demoBoundary.y,
-
 category: 2,
-
 distanceType: '中程度',
-
 correct: 'x円以上y円以下',
-
-isDemo: true // デモ判定用フラグ
-
+isDemo: true
 };
-
-
 items = [demoItem, ...makeItems()];
-
 stageStart = performance.now();
-
-
 $('title').textContent = which + 'の認知課題';
-
 $('caption').textContent = '提示された条件に従って金額を正確に分類してください';
-
 $('body').innerHTML = '<div id="task"></div>';
-
-
 drawTask();
-
-// ★ ここではまだタイマーをスタートさせない
-
 }
-
-
 
 function drawTask() {
-
 let q = items[idx];
-
-// 第0問目のときは「練習問題（第0問）」、第1問目以降は「問題 1」「問題 2」…を表示
-
 let titleText = q.isDemo ? '練習問題（第0問）' : `問題 ${idx}`;
-
-
 $('task').innerHTML = `
-
 <div class="notice">
-
 <div style="font-size:1.1rem; font-weight:bold; color:#172b4d; margin-bottom:8px;">${titleText}</div>
-
-
-<!-- 提示1: 分類する金額 -->
-
 <div style="background:#fff; border:2px solid #3159a6; border-radius:8px; padding:12px; margin-bottom:14px; text-align:center;">
-
 <span style="font-size:0.95rem; color:#3159a6; font-weight:bold; display:block; margin-bottom:4px;">【提示1：分類する金額】</span>
-
 <span style="font-size:2rem; font-weight:bold; color:#172b4d;">${q.amount} 円</span>
-
 </div>
-
-
-
-<!-- 提示2: 分類条件 -->
-
 <div style="background:#f8fafc; border:1px solid #b8c4d5; border-radius:8px; padding:12px; margin-bottom:14px;">
-
 <span style="font-size:0.95rem; color:#172b4d; font-weight:bold; display:block; margin-bottom:6px;">【提示2：分類条件】</span>
-
 <div style="font-size:1rem; line-height:1.6; color:#23324a;">
-
 境界値：<b>x = ${q.x}円</b>、<b>y = ${q.y}円</b><br>
-
 <ol style="margin:6px 0 0 20px; padding:0;">
-
 <li><b>${q.x}円未満</b></li>
-
 <li><b>${q.x}円以上 ${q.y}円以下</b></li>
-
 <li><b>${q.y}円より大きい</b></li>
-
 </ol>
-
 </div>
-
 </div>
-
-
-
 <div style="text-align:center; font-weight:bold; margin-bottom:8px; color:#172b4d;">該当する分類を選択してください：</div>
-
 <div class="choices" style="grid-template-columns: repeat(3, 1fr);">
-
 <button onclick="answer('x円未満')">A. ${q.x}円未満</button>
-
 <button onclick="answer('x円以上y円以下')">B. ${q.x}円以上 ${q.y}円以下</button>
-
 <button onclick="answer('y円より大きい')">C. ${q.y}円より大きい</button>
-
 </div>
-
 </div>
-
 <p class="muted">回答は自動的に記録されます。課題は制限時間まで続きます。</p>
-
 `;
-
 }
-
-
 
 function answer(v) {
-
 let q = items[idx], now = performance.now();
-
-
-
-// ★ もし今答えたのがデモ問題（第0問）だった場合
-
 if (q.isDemo) {
-
-stageStart = now; // ここを本測定の開始時間にする
-
-startTimer(session.settings.task, finishTask); // タイマー開始
-
-idx++; // 次の問題（第1問）へ進む
-
-if (idx >= items.length) items.push(...makeItems());
-
-drawTask();
-
-return; // ＝ responsesには記録せず、ここで処理を終了する！
-
-}
-
-
-
-// ★ ここから下は「通常の第1問目以降」の処理（これまで通り記録する）
-
-responses.push({
-
-stage,
-
-question: idx, // 1, 2, 3...
-
-answer: v,
-
-correct: v === q.correct,
-
-x: q.x,
-
-y: q.y,
-
-category: q.category,
-
-distanceType: q.distanceType,
-
-amount: q.amount,
-
-rt: Math.round(now - (responses.length ? responses[responses.length - 1].at : stageStart)),
-
-at: now
-
-});
-
-
-
+stageStart = now;
+startTimer(session.settings.task, finishTask);
 idx++;
-
 if (idx >= items.length) items.push(...makeItems());
-
 drawTask();
-
+return;
 }
-
-
-
-
-
-
-
-
-
+responses.push({
+stage,
+question: idx,
+answer: v,
+correct: v === q.correct,
+x: q.x,
+y: q.y,
+category: q.category,
+distanceType: q.distanceType,
+amount: q.amount,
+rt: Math.round(now - (responses.length ? responses[responses.length - 1].at : stageStart)),
+at: now
+});
+idx++;
+if (idx >= items.length) items.push(...makeItems());
+drawTask();
+}
 
 function percentile(sorted, p) {
-
 if (!sorted.length) return null;
-
 const position = (sorted.length - 1) * p;
-
 const lower = Math.floor(position), upper = Math.ceil(position);
-
 if (lower === upper) return sorted[lower];
-
 return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
-
 }
-
-
 
 function metrics(a, durationMinutes) {
-
 const c = a.filter(x => x.correct);
-
 const r = c.map(x => x.rt).sort((x, y) => x - y);
-
 const median = r.length ? (r.length % 2 ? r[(r.length - 1) / 2] : (r[r.length / 2 - 1] + r[r.length / 2]) / 2) : null;
-
 const q1 = percentile(r, 0.25);
-
 const q3 = percentile(r, 0.75);
-
 return {
-
 n: a.length,
-
 correct: c.length,
-
 accuracy: a.length ? c.length / a.length : null,
-
 median,
-
 iqr: q1 == null || q3 == null ? null : q3 - q1,
-
 durationMinutes: durationMinutes > 0 ? durationMinutes : null,
-
 correctPerMinute: durationMinutes > 0 ? c.length / durationMinutes : null
-
 };
-
 }
-
-
 
 function finishTask() {
-
 const elapsedMinutes = (performance.now() - stageStart) / 60000;
-
 session.stages[stage] = {responses: responses.slice(), metrics: metrics(responses, elapsedMinutes), ended: new Date().toISOString()};
-
 if (stage === '作業前') {
-
 rating('作業前認知課題の集中度', '今回の認知課題を実施している間、どの程度集中できていたと感じましたか？', () => startWork());
-
 } else {
-
 rating('作業後認知課題の集中度', '今回の認知課題を実施している間、どの程度集中できていたと感じましたか？', () => finishSession());
-
 }
-
 }
-
-
 
 function rating(key, q, cb) {
-
 stop();
-
 $('title').textContent = key;
-
 $('caption').textContent = '1〜5で回答してください';
-
 $('timer').textContent = '—';
-
 $('progress').textContent = '完了';
-
 $('body').innerHTML = '<h3>' + q + '</h3><div class="scale">' + [1,2,3,4,5].map((n, i) => '<label><input type="radio" name="rate" value="' + n + '"> ' + n + '<br>' + ['まったく集中できなかった','あまり集中できなかった','どちらともいえない','かなり集中できた','非常によく集中できた'][i] + '</label>').join('') + '</div><label>回答の理由（任意）</label><textarea id="reason" rows="2" placeholder="例：眠気があった、課題に慣れていた"></textarea><button onclick="submitRating(\'' + key + '\')">回答して次へ</button>';
-
 window.nextCb = cb;
-
 }
-
-
 
 function submitRating(key) {
-
 let v = document.querySelector('input[name=rate]:checked');
-
 if (!v) { alert('1〜5のいずれかを選んでください。'); return; }
-
 session.ratings.push({item: key, value: Number(v.value), reason: $('reason').value, at: new Date().toISOString()});
-
 let cb = window.nextCb;
-
 window.nextCb = null;
-
 cb();
-
 }
-
-
 
 function startWork() {
   stop();
@@ -1061,21 +568,10 @@ function finishWork() {
   rating('実際の作業中の集中度', '今回の作業時間中、どの程度集中できていたと感じましたか？', () => moodSurvey('作業後', () => startTask('作業後')));
 }
 
-
-
-
-
-
 function moodFor(which) {
-
 return (session.moods || []).find(x => x.stage === which)?.scores || null;
-
 }
 
-
-
-
-// 変化の方向を判定
 function direction(delta, epsilon = 0) {
   if (delta == null || !Number.isFinite(delta)) return '判定不可';
   if (delta > epsilon) return '改善';
@@ -1083,10 +579,132 @@ function direction(delta, epsilon = 0) {
   return '変化なし';
 }
 
-// 客観的パフォーマンスの判定
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+// 主観集中度（1〜5）を0〜100スケールへ変換
+function subjectiveScore100(val) {
+  if (val == null || !Number.isFinite(val)) return null;
+  return clamp(((val - 1) / 4) * 100, 0, 100);
+}
+
+// 客観パフォーマンス（正答率・RT中央値・IQR）を0〜100スケールへ変換
+// ※ 速さ・安定性は実用目安レンジ（RT: 500〜3000ms, IQR: 50〜1200ms）で線形スケーリング
+function objectiveScore100(m) {
+  if (!m || m.accuracy == null || m.median == null) return null;
+  const accScore = clamp(m.accuracy * 100, 0, 100);
+  const speedScore = clamp((1 - (m.median - 500) / (3000 - 500)) * 100, 0, 100);
+  const stabilityScore = m.iqr == null
+    ? 50
+    : clamp((1 - (m.iqr - 50) / (1200 - 50)) * 100, 0, 100);
+
+  return Math.round((0.5 * accScore + 0.25 * speedScore + 0.25 * stabilityScore) * 10) / 10;
+}
+
+// 過信・過小評価・一致の判定ロジック
+// gap > 0 : 主観 ＞ 客観（過信寄り）
+// gap < 0 : 主観 ＜ 客観（過小評価寄り）
+function evaluateCalibration(preMetrics, postMetrics, preSubj, postSubj) {
+  const preObj = objectiveScore100(preMetrics);
+  const postObj = objectiveScore100(postMetrics);
+  const preSubj100 = subjectiveScore100(preSubj);
+  const postSubj100 = subjectiveScore100(postSubj);
+
+  if (postObj == null || postSubj100 == null) {
+    return {
+      type: '判定保留',
+      badgeClass: 'tag-neutral',
+      preObj,
+      postObj,
+      preSubj100,
+      postSubj100,
+      objDelta: preObj != null && postObj != null ? +(postObj - preObj).toFixed(1) : null,
+      subjDelta: preSubj100 != null && postSubj100 != null ? +(postSubj100 - preSubj100).toFixed(1) : null,
+      gap: null,
+      summary: '主観または客観のスコアが不足しているため、過信・過小評価を判定できません。'
+    };
+  }
+
+  const objDelta = preObj != null ? +(postObj - preObj).toFixed(1) : null;
+  const subjDelta = preSubj100 != null ? +(postSubj100 - preSubj100).toFixed(1) : null;
+
+  // 作業後の水準差（主観100点換算 - 客観100点換算）
+  const levelGap = +(postSubj100 - postObj).toFixed(1);
+  // 作業前後の変化差（主観変化 - 客観変化）
+  const changeGap = (subjDelta != null && objDelta != null)
+    ? +(subjDelta - objDelta).toFixed(1)
+    : 0;
+
+  // 水準乖離と変化乖離を合わせた総合乖離スコア
+  const gap = +((levelGap * 0.65) + (changeGap * 0.35)).toFixed(1);
+
+  const overByLevel = postSubj100 >= 62.5 && postObj < 55 && levelGap >= 15;
+  const overByChange = subjDelta != null && objDelta != null && subjDelta >= 0 && objDelta <= -8 && gap >= 12;
+
+  const underByLevel = postSubj100 <= 37.5 && postObj >= 65 && levelGap <= -15;
+  const underByChange = subjDelta != null && objDelta != null && subjDelta <= 0 && objDelta >= 8 && gap <= -12;
+
+  if (overByLevel || overByChange || gap >= 22) {
+    return {
+      type: '過信',
+      badgeClass: 'tag-over',
+      preObj,
+      postObj,
+      preSubj100,
+      postSubj100,
+      objDelta,
+      subjDelta,
+      gap,
+      summary: `主観評価（${postSubj100}点）に対して客観パフォーマンス（${postObj}点）が相対的に低く、手応えと実際の結果にズレ（乖離 ${signed(gap)}）が見られます。`
+    };
+  }
+
+  if (underByLevel || underByChange || gap <= -22) {
+    return {
+      type: '過小評価',
+      badgeClass: 'tag-under',
+      preObj,
+      postObj,
+      preSubj100,
+      postSubj100,
+      objDelta,
+      subjDelta,
+      gap,
+      summary: `主観評価（${postSubj100}点）が低めである一方、客観パフォーマンス（${postObj}点）は比較的保たれており、自己評価が控えめになっている可能性（乖離 ${signed(gap)}）があります。`
+    };
+  }
+
+  if (Math.abs(gap) <= 12) {
+    return {
+      type: '一致',
+      badgeClass: 'tag-match',
+      preObj,
+      postObj,
+      preSubj100,
+      postSubj100,
+      objDelta,
+      subjDelta,
+      gap,
+      summary: `主観評価（${postSubj100}点）と客観パフォーマンス（${postObj}点）のバランスはおおむね一致（乖離 ${signed(gap)}）しています。`
+    };
+  }
+
+  return {
+    type: gap > 0 ? 'やや過信寄り' : 'やや過小評価寄り',
+    badgeClass: 'tag-neutral',
+    preObj,
+    postObj,
+    preSubj100,
+    postSubj100,
+    objDelta,
+    subjDelta,
+    gap,
+    summary: `主観評価（${postSubj100}点）と客観パフォーマンス（${postObj}点）にわずかな差（乖離 ${signed(gap)}）があります。`
+  };
+}
+
 function objectiveProfile(pre, post) {
-  // 主判定は正答率と回答時間中央値で行う。IQRは補助指標のため、
-  // IQRが算出できなくても主判定は継続する。
   if (
     pre.accuracy == null || post.accuracy == null ||
     pre.median == null || post.median == null
@@ -1101,7 +719,6 @@ function objectiveProfile(pre, post) {
   }
 
   const accuracy = direction(post.accuracy - pre.accuracy, 0.03);
-
   const speedThreshold = Math.max(50, pre.median * 0.05);
   const speed = direction(pre.median - post.median, speedThreshold);
 
@@ -1139,50 +756,37 @@ function objectiveProfile(pre, post) {
   };
 }
 
-
-
-
-
-
-// 客観的パフォーマンスの判定
-
-
-function comparisonComment(subjectiveDelta, profile) {
+function comparisonComment(subjectiveDelta, profile, calibration) {
   const sd = direction(subjectiveDelta, 1);
+  const calNote = (calibration && calibration.type !== '判定保留')
+    ? `【自己評価の傾向：${calibration.type}】${calibration.summary}`
+    : '';
 
   if (profile.label === '判定保留' || sd === '判定不可') {
-    return '比較に必要なデータが不足しています。各指標を個別に確認してください。';
+    return '比較に必要なデータが不足しています。各指標を個別に確認してください。' + (calNote ? '<br>' + calNote : '');
   }
 
+  let base = '';
   if (profile.label === '改善' && sd === '改善') {
-    return '主観的な集中度と課題遂行パフォーマンスは、ともに改善方向を示しました。';
-  }
-
-  if (profile.label === '低下' && sd === '低下') {
-    return '主観的な集中度と課題遂行パフォーマンスは、ともに低下方向を示しました。';
-  }
-
-  if (
+    base = '主観的な集中度と課題遂行パフォーマンスは、ともに改善方向を示しました。';
+  } else if (profile.label === '低下' && sd === '低下') {
+    base = '主観的な集中度と課題遂行パフォーマンスは、ともに低下方向を示しました。';
+  } else if (
     (profile.label === '改善' && sd === '低下') ||
     (profile.label === '低下' && sd === '改善')
   ) {
-    return '主観的な集中の実感と課題遂行パフォーマンスは異なる方向を示しました。両者を分けて振り返ってみましょう。';
+    base = '主観的な集中の実感と課題遂行パフォーマンスは異なる方向を示しました。両者を分けて振り返ってみましょう。';
+  } else {
+    base = '主観的な集中度または課題遂行パフォーマンスに明確な変化は確認できませんでした。';
   }
 
-  return '主観的な集中度または課題遂行パフォーマンスに明確な変化は確認できませんでした。';
+  return base + (calNote ? '<br>' + calNote : '');
 }
-
-
 
 function signed(value, digits = 1) {
-
 if (value == null || !Number.isFinite(value)) return '—';
-
 return (value > 0 ? '+' : '') + value.toFixed(digits);
-
 }
-
-
 
 function moodResultHtml(preMood, postMood) {
   if (!preMood || !postMood) return '<p class="muted">気分データが不足しているため、前後比較は表示できません。</p>';
@@ -1193,8 +797,7 @@ function moodResultHtml(preMood, postMood) {
   }).join('') + '</div>';
 }
 
-
-function generateSupport(profile, preMood, postMood) {
+function generateSupport(profile, preMood, postMood, calibration) {
   if (!preMood || !postMood) {
     return '気分状態のデータが不足しています。';
   }
@@ -1205,7 +808,6 @@ function generateSupport(profile, preMood, postMood) {
     calmness: postMood.calmness - preMood.calmness
   };
 
-  // 0.5点以上の低下を検出
   const declined = {
     valence: changes.valence <= -0.5,
     energy: changes.energy <= -0.5,
@@ -1214,45 +816,48 @@ function generateSupport(profile, preMood, postMood) {
 
   const messages = [];
 
+  if (calibration && (calibration.type === '過信' || calibration.type === 'やや過信寄り')) {
+    messages.push(
+      'ご自身の感覚では集中できていた手応えがありますが、回答のばらつきや正答率・処理速度と照らし合わせると、気づきにくい乱れが起きている可能性があります。次の作業ではペースを少し落とすか、確認のタイミングを1つ設けてみましょう。'
+    );
+  } else if (calibration && (calibration.type === '過小評価' || calibration.type === 'やや過小評価寄り')) {
+    messages.push(
+      '「うまく集中できなかった」と感じていても、課題の正答率や反応の安定性は保たれていました。必要以上に自分を低く見積もりすぎず、今の進め方を土台に次の作業へ移ってみましょう。'
+    );
+  }
+
   if (profile.label === '低下') {
     if (declined.energy) {
       messages.push(
         '活力が低下しています。疲労や眠気を感じていなかったか振り返り、必要に応じて休憩を検討しましょう。'
       );
     }
-
     if (declined.calmness) {
       messages.push(
         '落ち着きが低下しています。焦りや緊張がなかったか振り返り、作業環境や目標設定を見直してみましょう。'
       );
     }
-
     if (declined.valence) {
       messages.push(
         '気分の状態が低下しています。作業内容や進め方に負担を感じていなかったか振り返ってみましょう。'
       );
     }
-
-    if (messages.length === 0) {
+    if (!declined.energy && !declined.calmness && !declined.valence && (!calibration || calibration.type === '一致')) {
       messages.push(
         '気分状態には明確な低下が見られませんが、課題の結果は低下方向です。課題への慣れや回答方法、作業内容なども振り返ってみましょう。'
       );
     }
-  }
-
-  else if (profile.label === '改善') {
+  } else if (profile.label === '改善') {
     if (Object.values(declined).some(Boolean)) {
       messages.push(
         '課題の結果は改善方向ですが、一部の気分状態は低下しています。課題の成績だけでなく、作業中の負担感にも注意してみましょう。'
       );
-    } else {
+    } else if (!calibration || calibration.type === '一致') {
       messages.push(
         '課題の結果は改善方向です。今回の作業で良かった環境や取り組み方を振り返り、次回にも活用してみましょう。'
       );
     }
-  }
-
-  else {
+  } else if (messages.length === 0) {
     messages.push(
       '課題の結果から明確な改善・低下は判断できません。気分状態や回答時間の推移も参考に、作業方法を振り返ってみましょう。'
     );
@@ -1261,83 +866,48 @@ function generateSupport(profile, preMood, postMood) {
   return messages.join('<br><br>');
 }
 
-
 function finishSession() {
-
 session.status = '完了';
-
 session.ended = new Date().toISOString();
-
 localStorage.setItem(KEY, JSON.stringify([...data(), session]));
 
-
-
 const pre = session.stages['作業前']?.metrics || {};
-
 const post = session.stages['作業後']?.metrics || {};
-
 const preSubjective = session.ratings.find(x => x.item === '作業前認知課題の集中度')?.value;
-
 const postSubjective = session.ratings.find(x => x.item === '作業後認知課題の集中度')?.value;
-
 const workSubjective = session.ratings.find(x => x.item === '実際の作業中の集中度')?.value;
-
 const subjectiveDelta = preSubjective == null || postSubjective == null ? null : postSubjective - preSubjective;
-
 const profile = objectiveProfile(pre, post);
+const calibration = evaluateCalibration(pre, post, preSubjective, postSubjective);
+session.calibration = calibration;
+localStorage.setItem(KEY, JSON.stringify(data().map(item => item.id === session.id ? session : item)));
 
 const preMood = moodFor('作業前'), postMood = moodFor('作業後');
 
-
-
-const metricCard = (label, a, b, formatter, deltaText) =>
-
-'<div class="result-metric"><b>' + label + '</b><div>' + formatter(a) + ' → ' + formatter(b) + '</div><div class="muted">' + deltaText(a,b) + '</div></div>';
-
-const delta = (a,b,scale=1,digits=1) => a == null || b == null ? '変化 —' : '変化 ' + signed((b-a)*scale,digits);
-
-
-
 const accuracyBar = (label, value) => {
-
 const v = value == null ? 0 : Math.max(0, Math.min(100, value * 100));
-
 return '<div class="accuracy-row"><span>' + label + '</span><div class="accuracy-track"><div class="accuracy-fill" style="width:' + v + '%"></div></div><b>' + pct(value) + '</b></div>';
-
 };
 
 const stabilityText = (() => {
-
 if (pre.iqr == null || post.iqr == null) return '回答時間のばらつきは、データ不足のため比較できません。';
-
 const diff = post.iqr - pre.iqr;
-
 const tolerance = Math.max(50, pre.iqr * 0.05);
-
 if (diff < -tolerance) return '作業後は、回答時間のばらつきが小さくなり、比較的安定していました。';
-
 if (diff > tolerance) return '作業後は、回答時間のばらつきが大きくなり、回答のペースに変動が見られました。';
-
 return '作業前後で、回答時間のばらつきに大きな変化は見られませんでした。';
-
 })();
 
-
-const supportText = generateSupport(
-  profile,
-  preMood,
-  postMood
-);
+const supportText = generateSupport(profile, preMood, postMood, calibration);
 
 const comparisonHtml =
   '<div class="result-section">' +
   '<h3>4. 主観的集中度と課題パフォーマンスの比較</h3>' +
-  '<p><b>課題パフォーマンス：</b>' +
-  profile.label + '</p>' +
+  '<p><b>自己評価の較正判定：</b><span class="tag ' + calibration.badgeClass + '">' + esc(calibration.type) + '</span>' +
+  (calibration.gap != null ? ' <span class="muted">（乖離スコア：' + signed(calibration.gap) + '）</span>' : '') + '</p>' +
+  '<p><b>課題パフォーマンス：</b>' + profile.label + '</p>' +
   '<p>' + profile.detail + '</p>' +
-  '<p><b>主観・客観の比較：</b>' +
-  comparisonComment(subjectiveDelta, profile) +
-  '</p>' +
+  '<p><b>主観・客観の比較：</b>' + comparisonComment(subjectiveDelta, profile, calibration) + '</p>' +
   '<p class="muted">正答率と回答時間中央値を主判定に使用し、回答時間のIQRは安定性の補助指標として扱っています。課題パフォーマンスは集中状態そのものを直接測定するものではありません。</p>' +
   '</div>';
 
@@ -1347,224 +917,122 @@ const supportHtml =
   '<p>' + supportText + '</p>' +
   '<p>今回の結果を踏まえ、次回の作業時間や休憩の取り方、作業環境について、試してみたいことを考えてみましょう。</p>' +
   '</div>';
+
 $('results').innerHTML =
-
 '<div class="result-section"><h3>1. 主観的な集中度</h3><div class="result-grid">' +
-
 '<div class="result-metric"><b>作業前の認知課題</b><div class="metric">' + (preSubjective ?? '—') + ' / 5</div></div>' +
-
 '<div class="result-metric"><b>実際の作業</b><div class="metric">' + (workSubjective ?? '—') + ' / 5</div><div class="muted">作業中に感じた集中度</div></div>' +
-
 '<div class="result-metric"><b>作業後の認知課題</b><div class="metric">' + (postSubjective ?? '—') + ' / 5</div><div class="muted">作業前後の変化：' + (subjectiveDelta == null ? '—' : signed(subjectiveDelta,0) + '点') + '</div></div>' +
-
 '</div></div>' +
 
-
-
 '<div class="result-section"><h3>2. 認知課題の結果</h3>' +
-
 '<p>正答率</p><div class="accuracy-compare">' +
-
 accuracyBar('作業前', pre.accuracy) + accuracyBar('作業後', post.accuracy) +
-
 '</div><div class="result-grid" style="margin-top:12px">' +
-
 '<div class="result-metric"><b>正答率の変化</b><div class="metric">' + (pre.accuracy == null || post.accuracy == null ? '—' : signed((post.accuracy-pre.accuracy)*100,1) + 'ポイント') + '</div></div>' +
-
 '<div class="result-metric"><b>正答した問題の回答時間中央値</b><div class="metric">' + ms(pre.median) + ' → ' + ms(post.median) + '</div><div class="muted">回答にかかった時間の目安</div></div>' +
-
 '</div><div class="stability-note"><b>回答時間の安定性</b><p style="margin:6px 0 0">' + stabilityText + '</p></div>' +
-
 '<p class="muted">回答時間のグラフでは、問題ごとの変化を確認できます。回答時間が短いことだけで、集中度が高いとは判断できません。</p></div>' +
 
-
-
 '<div class="result-section"><h3>3. 気分状態の前後比較</h3><p class="muted">各尺度は1〜6段階です。</p>' +
-
 moodResultHtml(preMood, postMood) + '</div>' +
-
 comparisonHtml + supportHtml;
 
-
-
-
-
 show('complete');
-
 renderChart();
-
 }
 
 function renderChart() {
-
 let preResp = session.stages['作業前']?.responses || [];
-
 let postResp = session.stages['作業後']?.responses || [];
-
-
 let maxLen = Math.max(preResp.length, postResp.length);
-
 let labels = Array.from({length: maxLen}, (_, i) => i + 1);
-
-
 let preData = preResp.map(r => r.rt);
-
 let postData = postResp.map(r => r.rt);
 
-
-
 if (chartInstance) {
-
 chartInstance.destroy();
-
 }
-
-
 
 let ctx = $('rtChart').getContext('2d');
-
 chartInstance = new Chart(ctx, {
-
 type: 'line',
-
 data: {
-
 labels: labels,
-
 datasets: [
-
 {
-
 label: '作業前 回答時間 (ms)',
-
 data: preData,
-
 borderColor: '#3159a6',
-
 backgroundColor: 'rgba(49, 89, 166, 0.1)',
-
 borderWidth: 1.5,
-
 pointRadius: 2,
-
 tension: 0.2
-
 },
-
 {
-
 label: '作業後 回答時間 (ms)',
-
 data: postData,
-
 borderColor: '#9f352e',
-
 backgroundColor: 'rgba(159, 53, 46, 0.1)',
-
 borderWidth: 1.5,
-
 pointRadius: 2,
-
 tension: 0.2
-
 }
-
 ]
-
 },
-
 options: {
-
 responsive: true,
-
 maintainAspectRatio: false,
-
 scales: {
-
 x: {
-
 title: { display: true, text: '試行（問題番号）' }
-
 },
-
 y: {
-
 title: { display: true, text: '回答時間 (ms)' },
-
 beginAtZero: true
-
 }
-
 }
-
 }
-
 });
-
 }
-
-
 
 function interrupt() {
-
 if (!confirm('測定を中断して未完了として記録します。最初からやり直しますか？')) return;
-
-
 stop();
-
-
 if (session) {
-
 session.status = '中断';
-
 session.ended = new Date().toISOString();
-
 session.interruption = '参加者による中断';
-
 try {
-
 localStorage.setItem(KEY, JSON.stringify([...data(), session]));
-
 } catch(e) {
-
 console.error(e);
-
 }
-
 session = null;
-
 }
-
-
 show('login');
-
 $('pid').value = '';
-
 $('code').value = '';
-
-
 alert('測定を中断しました。');
-
 }
-
-
 
 function pct(v) { return v == null ? '—' : Math.round(v * 100) + '%'; }
-
 function ms(v) { return v == null ? '—' : Math.round(v) + 'ミリ秒'; }
-
-
 
 function renderAdmin() {
   let a = data();
-  $('adminData').innerHTML = '<p>保存件数：' + a.length + '件（完了 ' + a.filter(x => x.status === '完了').length + '件／中断 ' + a.filter(x => x.status === '中断').length + '件）</p>' + (a.length ? '<div style="overflow-x:auto"><table><tr><th>参加者番号</th><th>状態</th><th>開始日時</th><th>作業前正答率</th><th>作業後正答率</th></tr>' + a.map(x => '<tr><td>' + esc(x.participant) + '</td><td>' + x.status + '</td><td>' + new Date(x.started).toLocaleString('ja-JP') + '</td><td>' + pct(x.stages['作業前']?.metrics?.accuracy) + '</td><td>' + pct(x.stages['作業後']?.metrics?.accuracy) + '</td></tr>').join('') + '</table></div>' : '<p class="muted">まだデータはありません。</p>');
+  $('adminData').innerHTML = '<p>保存件数：' + a.length + '件（完了 ' + a.filter(x => x.status === '完了').length + '件／中断 ' + a.filter(x => x.status === '中断').length + '件）</p>' + (a.length ? '<div style="overflow-x:auto"><table><tr><th>参加者番号</th><th>状態</th><th>開始日時</th><th>作業前正答率</th><th>作業後正答率</th><th>較正判定</th></tr>' + a.map(x => {
+    const preM = x.stages?.['作業前']?.metrics || {};
+    const postM = x.stages?.['作業後']?.metrics || {};
+    const preS = x.ratings?.find(r => r.item === '作業前認知課題の集中度')?.value;
+    const postS = x.ratings?.find(r => r.item === '作業後認知課題の集中度')?.value;
+    const cal = x.calibration || evaluateCalibration(preM, postM, preS, postS);
+    return '<tr><td>' + esc(x.participant) + '</td><td>' + x.status + '</td><td>' + new Date(x.started).toLocaleString('ja-JP') + '</td><td>' + pct(preM.accuracy) + '</td><td>' + pct(postM.accuracy) + '</td><td>' + esc(cal.type) + '</td></tr>';
+  }).join('') + '</table></div>' : '<p class="muted">まだデータはありません。</p>');
   $('taskmin').value = settings().task;
 }
 
-
 function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-
-
 
 function csv() {
   const records = data();
@@ -1579,6 +1047,8 @@ function csv() {
     '作業前_回答数','作業前_正答率','作業前_正答試行回答時間中央値_ms',
     '作業後_回答数','作業後_正答率','作業後_正答試行回答時間中央値_ms',
     '作業前_IQR_ms','作業前_1分あたり正答数','作業後_IQR_ms','作業後_1分あたり正答数',
+    '作業前_客観スコア100','作業後_客観スコア100','作業前_主観スコア100','作業後_主観スコア100',
+    '較正_乖離スコア','較正_判定',
     '作業前_快不快','作業前_活力','作業前_平静さ',
     '作業後_快不快','作業後_活力','作業後_平静さ',
     '質問項目','質問回答','回答理由',
@@ -1598,16 +1068,28 @@ function csv() {
         ? (Date.parse(s.workEnded) - Date.parse(s.workStarted)) / 60000
         : '');
 
+    const preSubj = ratingValue('作業前認知課題の集中度');
+    const postSubj = ratingValue('作業後認知課題の集中度');
+    const cal = s.calibration || evaluateCalibration(
+      pre,
+      post,
+      preSubj === '' ? null : Number(preSubj),
+      postSubj === '' ? null : Number(postSubj)
+    );
+
     const base = [
       s.id ?? '', s.participant ?? '', s.status ?? '', s.started ?? '', s.ended ?? '',
       workMinutes,
-      ratingValue('作業前認知課題の集中度'),
+      preSubj,
       ratingValue('実際の作業中の集中度'),
-      ratingValue('作業後認知課題の集中度'),
+      postSubj,
       pre.n ?? 0, pre.accuracy ?? '', pre.median ?? '',
       post.n ?? 0, post.accuracy ?? '', post.median ?? '',
       pre.iqr ?? '', pre.correctPerMinute ?? '',
       post.iqr ?? '', post.correctPerMinute ?? '',
+      cal.preObj ?? '', cal.postObj ?? '',
+      cal.preSubj100 ?? '', cal.postSubj100 ?? '',
+      cal.gap ?? '', cal.type ?? '',
       moodValue('作業前','valence'), moodValue('作業前','energy'), moodValue('作業前','calmness'),
       moodValue('作業後','valence'), moodValue('作業後','energy'), moodValue('作業後','calmness')
     ];
@@ -1653,18 +1135,12 @@ function csv() {
   URL.revokeObjectURL(url);
 }
 
-
-
 function clearData() {
-
 if (confirm('このブラウザーの試作データをすべて削除しますか？')) {
-
 localStorage.removeItem(KEY);
-
 renderAdmin();
-
 }
-
 }
-
 </script>
+</body>
+</html>
