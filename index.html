@@ -751,8 +751,8 @@ function objectiveProfile(pre, post) {
 
 function comparisonComment(subjectiveDelta, profile, calibration) {
   const sd = direction(subjectiveDelta, 1);
-  const calNote = (calibration && calibration.type !== '判定保留')
-    ? `【自己評価の傾向：${calibration.type}】${calibration.summary}`
+  const calNote = (calibration && calibration.type && calibration.type !== '判定保留')
+    ? `【自己評価の傾向：${calibration.type}】${calibration.summary || ''}`
     : '';
 
   if (profile.label === '判定保留' || sd === '判定不可') {
@@ -1219,6 +1219,50 @@ function importCsvForResult(input) {
     }
   };
   reader.readAsText(file, 'utf-8');
+
+
+const preSubjVal = ratings.find(x => x.item === '作業前認知課題の集中度')?.value ?? null;
+      const postSubjVal = ratings.find(x => x.item === '作業後認知課題の集中度')?.value ?? null;
+      const recalcCal = evaluateCalibration(stages['作業前'].metrics, stages['作業後'].metrics, preSubjVal, postSubjVal);
+
+      const csvType = head['較正_判定'] || '';
+      const csvGap = numOrNull(head['較正_乖離スコア']);
+      const csvPreObj = numOrNull(head['作業前_客観スコア100']);
+      const csvPostObj = numOrNull(head['作業後_客観スコア100']);
+      const csvPreSubj100 = numOrNull(head['作業前_主観スコア100']);
+      const csvPostSubj100 = numOrNull(head['作業後_主観スコア100']);
+
+      session = {
+        id: targetId,
+        participant: head['参加者番号'] || '',
+        code: '',
+        status: head['状態'] || '完了',
+        started: head['開始日時'] || '',
+        ended: head['終了日時'] || '',
+        workDurationMinutes: numOrNull(head['作業時間_分']),
+        settings: { task: settings().task },
+        stages,
+        ratings,
+        moods,
+        calibration: csvType
+          ? {
+              type: csvType,
+              badgeClass:
+                csvType === '過信' || csvType === 'やや過信寄り' ? 'tag-over' :
+                csvType === '過小評価' || csvType === 'やや過小評価寄り' ? 'tag-under' :
+                csvType === '一致' ? 'tag-match' : 'tag-neutral',
+              preObj: csvPreObj ?? recalcCal.preObj,
+              postObj: csvPostObj ?? recalcCal.postObj,
+              preSubj100: csvPreSubj100 ?? recalcCal.preSubj100,
+              postSubj100: csvPostSubj100 ?? recalcCal.postSubj100,
+              objDelta: recalcCal.objDelta,
+              subjDelta: recalcCal.subjDelta,
+              gap: csvGap ?? recalcCal.gap,
+              summary: recalcCal.summary
+            }
+          : recalcCal
+      };
+  
 }
 
 function csv() {
