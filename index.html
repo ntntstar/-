@@ -592,16 +592,21 @@ function subjectiveScore100(val) {
   return clamp(((val - 1) / 4) * 100, 0, 100);
 }
 
+// 客観パフォーマンス（正答率・RT中央値・IQR）を0〜100スケールへ変換
+// 重み：正答率 25% / 速度 40% / 安定性 35%
+// 基準レンジ：正答率 0.85〜1.00、RT中央値 700〜2200ms、IQR 150〜800ms
 function objectiveScore100(m) {
   if (!m || m.accuracy == null || m.median == null) return null;
-  const accScore = clamp(m.accuracy * 100, 0, 100);
-  const speedScore = clamp((1 - (m.median - 500) / (3000 - 500)) * 100, 0, 100);
+  const accScore = clamp(((m.accuracy - 0.85) / (1.00 - 0.85)) * 100, 0, 100);
+  const speedScore = clamp((1 - (m.median - 700) / (2200 - 700)) * 100, 0, 100);
   const stabilityScore = m.iqr == null
     ? 50
-    : clamp((1 - (m.iqr - 50) / (1200 - 50)) * 100, 0, 100);
+    : clamp((1 - (m.iqr - 150) / (800 - 150)) * 100, 0, 100);
 
-  return Math.round((0.5 * accScore + 0.25 * speedScore + 0.25 * stabilityScore) * 10) / 10;
+  return Math.round((0.25 * accScore + 0.40 * speedScore + 0.35 * stabilityScore) * 10) / 10;
 }
+
+  
 
 function evaluateCalibration(preMetrics, postMetrics, preSubj, postSubj) {
   const preObj = objectiveScore100(preMetrics);
