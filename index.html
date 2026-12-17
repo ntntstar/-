@@ -499,36 +499,35 @@ return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
 }
 
 function metrics(a, durationMinutes) {
-  const c = a.filter(x => x.correct);
-  const r = c.map(x => x.rt).sort((x, y) => x - y);
-  const median = r.length ? (r.length % 2 ? r[(r.length - 1) / 2] : (r[r.length / 2 - 1] + r[r.length / 2]) / 2) : null;
-  const q1 = percentile(r, 0.25);
-  const q3 = percentile(r, 0.75);
-  const iqr = q1 == null || q3 == null ? null : q3 - q1;
+const c = a.filter(x => x.correct);
+const r = c.map(x => x.rt).sort((x, y) => x - y);
+const median = r.length ? (r.length % 2 ? r[(r.length - 1) / 2] : (r[r.length / 2 - 1] + r[r.length / 2]) / 2) : null;
+const q1 = percentile(r, 0.25);
+const q3 = percentile(r, 0.75);
+const iqr = q1 == null || q3 == null ? null : q3 - q1;
 
-  // 個人閾値（中央値 + 1.5 × IQR）に基づく局所的長時間回答（ラプス）の集計
-  const lapseThreshold = (median != null && iqr != null) ? median + 1.5 * iqr : null;
-  const lapseCount = (lapseThreshold != null && a.length)
-    ? a.filter(x => x.rt > lapseThreshold).length
-    : null;
-  const lapseRate = (lapseCount != null && a.length)
-    ? lapseCount / a.length
-    : null;
+const lapseThreshold = (median != null && iqr != null) ? median + 1.5 * iqr : null;
+const lapseCount = (lapseThreshold != null && a.length)
+  ? a.filter(x => x.rt > lapseThreshold).length
+  : null;
+const lapseRate = (lapseCount != null && a.length)
+  ? lapseCount / a.length
+  : null;
 
-  return {
-    n: a.length,
-    correct: c.length,
-    accuracy: a.length ? c.length / a.length : null,
-    median,
-    iqr,
-    lapseThreshold: lapseThreshold != null ? Math.round(lapseThreshold) : null,
-    lapseCount,
-    lapseRate,
-    durationMinutes: durationMinutes > 0 ? durationMinutes : null,
-    correctPerMinute: durationMinutes > 0 ? c.length / durationMinutes : null
-  };
+return {
+n: a.length,
+correct: c.length,
+accuracy: a.length ? c.length / a.length : null,
+median,
+iqr,
+lapseThreshold: lapseThreshold != null ? Math.round(lapseThreshold) : null,
+lapseCount,
+lapseRate,
+durationMinutes: durationMinutes > 0 ? durationMinutes : null,
+correctPerMinute: durationMinutes > 0 ? c.length / durationMinutes : null
+};
 }
-  
+
 function finishTask() {
 const elapsedMinutes = (performance.now() - stageStart) / 60000;
 session.stages[stage] = {responses: responses.slice(), metrics: metrics(responses, elapsedMinutes), ended: new Date().toISOString()};
@@ -539,23 +538,107 @@ rating('作業後認知課題の集中度', '今回の認知課題を実施し�
 }
 }
 
+const ATTENTION_ITEMS = [
+  {
+    key: 'sustained',
+    label: '1',
+    weight: 0.40,
+    question: '課題の間、集中を切らさずに維持できていたと感じますか？'
+  },
+  {
+    key: 'focused',
+    label: '2',
+    weight: 0.35,
+    question: '一問ごとに提示された金額や条件に、しっかり意識を向けて反応できましたか？'
+  },
+  {
+    key: 'selective',
+    label: '3',
+    weight: 0.25,
+    question: '周囲の物音や別の考え（雑念）にとらわれず、課題だけに意識を絞れましたか？'
+  }
+];
+
 function rating(key, q, cb) {
 stop();
 $('title').textContent = key;
 $('caption').textContent = '1〜5で回答してください';
 $('timer').textContent = '—';
 $('progress').textContent = '完了';
-$('body').innerHTML = '<h3>' + q + '</h3><div class="scale">' + [1,2,3,4,5].map((n, i) => '<label><input type="radio" name="rate" value="' + n + '"> ' + n + '<br>' + ['まったく集中できなかった','あまり集中できなかった','どちらともいえない','かなり集中できた','非常によく集中できた'][i] + '</label>').join('') + '</div><label>回答の理由（任意）</label><textarea id="reason" rows="2" placeholder="例：眠気があった、課題に慣れていた"></textarea><button onclick="submitRating(\'' + key + '\')">回答して次へ</button>';
+
+const isTaskRating = key === '作業前認知課題の集中度' || key === '作業後認知課題の集中度';
+const scaleLabels = [
+  'まったく当てはまらない',
+  'あまり当てはまらない',
+  'どちらともいえない',
+  'やや当てはまる',
+  '非常に当てはまる'
+];
+
+if (isTaskRating) {
+  $('body').innerHTML =
+    '<p class="muted">各項目について、今回の認知課題中の感覚に最も近いものを1〜5から選んでください。</p>' +
+    ATTENTION_ITEMS.map(item =>
+      '<div class="mood-item"><p>' + item.label + '：' + item.question + '</p><div class="scale">' +
+      [1,2,3,4,5].map((n, i) =>
+        '<label><input type="radio" name="att_' + item.key + '" value="' + n + '"> ' +
+        n + '<br>' + scaleLabels[i] + '</label>'
+      ).join('') + '</div></div>'
+    ).join('') +
+    '<label>回答の理由（任意）</label><textarea id="reason" rows="2" placeholder="例：眠気があった、課題に慣れていた"></textarea><button onclick="submitRating(\'' + key + '\')">回答して次へ</button>';
+} else {
+  $('body').innerHTML =
+    '<h3>' + q + '</h3><div class="scale">' +
+    [1,2,3,4,5].map((n, i) =>
+      '<label><input type="radio" name="rate" value="' + n + '"> ' +
+      n + '<br>' + ['まったく集中できなかった','あまり集中できなかった','どちらともいえない','かなり集中できた','非常によく集中できた'][i] + '</label>'
+    ).join('') +
+    '</div><label>回答の理由（任意）</label><textarea id="reason" rows="2" placeholder="例：眠気があった、課題に慣れていた"></textarea><button onclick="submitRating(\'' + key + '\')">回答して次へ</button>';
+}
 window.nextCb = cb;
 }
 
 function submitRating(key) {
-let v = document.querySelector('input[name=rate]:checked');
-if (!v) { alert('1〜5のいずれかを選んでください。'); return; }
-session.ratings.push({item: key, value: Number(v.value), reason: $('reason').value, at: new Date().toISOString()});
+const isTaskRating = key === '作業前認知課題の集中度' || key === '作業後認知課題の集中度';
+
+if (isTaskRating) {
+  const subItems = {};
+  let weightedSum = 0;
+  for (const item of ATTENTION_ITEMS) {
+    const selected = document.querySelector('input[name="att_' + item.key + '"]:checked');
+    if (!selected) {
+      alert('3つの設問すべてに1〜5のいずれかを選んでください。');
+      return;
+    }
+    const val = Number(selected.value);
+    subItems[item.key] = val;
+    weightedSum += val * item.weight;
+  }
+  const composite = Math.round(weightedSum * 100) / 100;
+  session.ratings.push({
+    item: key,
+    value: Math.round(composite * 10) / 10,
+    composite,
+    subItems,
+    reason: $('reason').value,
+    at: new Date().toISOString()
+  });
+} else {
+  let v = document.querySelector('input[name=rate]:checked');
+  if (!v) { alert('1〜5のいずれかを選んでください。'); return; }
+  session.ratings.push({item: key, value: Number(v.value), reason: $('reason').value, at: new Date().toISOString()});
+}
+
 let cb = window.nextCb;
 window.nextCb = null;
 cb();
+}
+
+function getRatingScore(entry) {
+  if (!entry) return null;
+  if (typeof entry.composite === 'number' && Number.isFinite(entry.composite)) return entry.composite;
+  if (typeof entry.value === 'number' && Number.isFinite(entry.value)) return entry.value;
+  return null;
 }
 
 function startWork() {
@@ -601,16 +684,14 @@ function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
 
+// 主観合成値（1.0〜5.0）を 20〜90点 レンジへ変換
 function subjectiveScore100(val) {
   if (val == null || !Number.isFinite(val)) return null;
-  return clamp(((val - 1) / 4) * 100, 0, 100);
+  const scaled = 20 + ((val - 1) / 4) * 70;
+  return Math.round(clamp(scaled, 20, 90) * 10) / 10;
 }
 
-// 客観パフォーマンス（正答率・RT中央値・IQR）を0〜100スケールへ変換
-// 重み：正答率 25% / 速度 40% / 安定性 35%
-// 基準レンジ：正答率 0.85〜1.00、RT中央値 700〜2200ms、IQR 150〜800ms
-// 客観パフォーマンス（正答率・RT中央値・IQR・ラプス抑制）を0〜100スケールへ変換
-// 重み：正答率 20% / 速度 35% / 安定性 25% / ラプス抑制 20%
+// 客観パフォーマンス（正答率20% / 速度35% / 安定性25% / ラプス抑制20%）を 0〜100点 へ変換
 function objectiveScore100(m) {
   if (!m || m.accuracy == null || m.median == null) return null;
   const accScore = clamp(((m.accuracy - 0.85) / (1.00 - 0.85)) * 100, 0, 100);
@@ -624,9 +705,6 @@ function objectiveScore100(m) {
 
   return Math.round((0.20 * accScore + 0.35 * speedScore + 0.25 * stabilityScore + 0.20 * lapseScore) * 10) / 10;
 }
-
-
-  
 
 function evaluateCalibration(preMetrics, postMetrics, preSubj, postSubj) {
   const preObj = objectiveScore100(preMetrics);
@@ -644,6 +722,7 @@ function evaluateCalibration(preMetrics, postMetrics, preSubj, postSubj) {
       postSubj100,
       objDelta: preObj != null && postObj != null ? +(postObj - preObj).toFixed(1) : null,
       subjDelta: preSubj100 != null && postSubj100 != null ? +(postSubj100 - preSubj100).toFixed(1) : null,
+      sameDirection: false,
       gap: null,
       summary: '主観または客観のスコアが不足しているため、過信・過小評価を判定できません。'
     };
@@ -655,13 +734,20 @@ function evaluateCalibration(preMetrics, postMetrics, preSubj, postSubj) {
   const changeGap = (subjDelta != null && objDelta != null)
     ? +(subjDelta - objDelta).toFixed(1)
     : 0;
-  const gap = +((levelGap * 0.65) + (changeGap * 0.35)).toFixed(1);
+  const rawGap = +((levelGap * 0.65) + (changeGap * 0.35)).toFixed(1);
 
-  const overByLevel = postSubj100 >= 62.5 && postObj < 55 && levelGap >= 15;
-  const overByChange = subjDelta != null && objDelta != null && subjDelta >= 0 && objDelta <= -8 && gap >= 12;
+  // 主観・客観が同方向（両方改善または両方低下）の場合は乖離スコアを0.7倍に緩和
+  const sameDirection = subjDelta != null && objDelta != null && (
+    (subjDelta > 2 && objDelta > 2) ||
+    (subjDelta < -2 && objDelta < -2)
+  );
+  const gap = sameDirection ? +(rawGap * 0.7).toFixed(1) : rawGap;
 
-  const underByLevel = postSubj100 <= 37.5 && postObj >= 65 && levelGap <= -15;
-  const underByChange = subjDelta != null && objDelta != null && subjDelta <= 0 && objDelta >= 8 && gap <= -12;
+  const overByLevel = postSubj100 >= 68.0 && postObj < 55.0 && levelGap >= 15;
+  const overByChange = !sameDirection && subjDelta != null && objDelta != null && subjDelta >= 0 && objDelta <= -8 && gap >= 12;
+
+  const underByLevel = postSubj100 <= 37.5 && postObj >= 65.0 && levelGap <= -15;
+  const underByChange = !sameDirection && subjDelta != null && objDelta != null && subjDelta <= 0 && objDelta >= 8 && gap <= -12;
 
   if (overByLevel || overByChange || gap >= 22) {
     return {
@@ -673,6 +759,7 @@ function evaluateCalibration(preMetrics, postMetrics, preSubj, postSubj) {
       postSubj100,
       objDelta,
       subjDelta,
+      sameDirection,
       gap,
       summary: `主観評価（${postSubj100}点）に対して客観パフォーマンス（${postObj}点）が相対的に低く、手応えと実際の結果にズレ（乖離 ${signed(gap)}）が見られます。`
     };
@@ -688,6 +775,7 @@ function evaluateCalibration(preMetrics, postMetrics, preSubj, postSubj) {
       postSubj100,
       objDelta,
       subjDelta,
+      sameDirection,
       gap,
       summary: `主観評価（${postSubj100}点）が低めである一方、客観パフォーマンス（${postObj}点）は比較的保たれており、自己評価が控えめになっている可能性（乖離 ${signed(gap)}）があります。`
     };
@@ -703,6 +791,7 @@ function evaluateCalibration(preMetrics, postMetrics, preSubj, postSubj) {
       postSubj100,
       objDelta,
       subjDelta,
+      sameDirection,
       gap,
       summary: `主観評価（${postSubj100}点）と客観パフォーマンス（${postObj}点）のバランスはおおむね一致（乖離 ${signed(gap)}）しています。`
     };
@@ -717,6 +806,7 @@ function evaluateCalibration(preMetrics, postMetrics, preSubj, postSubj) {
     postSubj100,
     objDelta,
     subjDelta,
+    sameDirection,
     gap,
     summary: `主観評価（${postSubj100}点）と客観パフォーマンス（${postObj}点）にわずかな差（乖離 ${signed(gap)}）があります。`
   };
@@ -887,12 +977,12 @@ function generateSupport(profile, preMood, postMood, calibration) {
 function renderResultsView() {
   const pre = session.stages?.['作業前']?.metrics || {};
   const post = session.stages?.['作業後']?.metrics || {};
-  const preSubjective = session.ratings?.find(x => x.item === '作業前認知課題の集中度')?.value;
-  const postSubjective = session.ratings?.find(x => x.item === '作業後認知課題の集中度')?.value;
-  const workSubjective = session.ratings?.find(x => x.item === '実際の作業中の集中度')?.value;
-  const subjectiveDelta = preSubjective == null || postSubjective == null ? null : postSubjective - preSubjective;
+  const preSubjective = getRatingScore(session.ratings?.find(x => x.item === '作業前認知課題の集中度'));
+  const postSubjective = getRatingScore(session.ratings?.find(x => x.item === '作業後認知課題の集中度'));
+  const workSubjective = getRatingScore(session.ratings?.find(x => x.item === '実際の作業中の集中度'));
+  const subjectiveDelta = preSubjective == null || postSubjective == null ? null : +(postSubjective - preSubjective).toFixed(2);
   const profile = objectiveProfile(pre, post);
-  const calibration = session.calibration || evaluateCalibration(pre, post, preSubjective, postSubjective);
+  const calibration = evaluateCalibration(pre, post, preSubjective, postSubjective);
   session.calibration = calibration;
 
   const preMood = moodFor('作業前'), postMood = moodFor('作業後');
@@ -917,11 +1007,11 @@ function renderResultsView() {
     '<div class="result-section">' +
     '<h3>4. 主観的集中度と課題パフォーマンスの比較</h3>' +
     '<p><b>自己評価の較正判定：</b><span class="tag ' + calibration.badgeClass + '">' + esc(calibration.type) + '</span>' +
-    (calibration.gap != null ? ' <span class="muted">（乖離スコア：' + signed(calibration.gap) + '）</span>' : '') + '</p>' +
+    (calibration.gap != null ? ' <span class="muted">（乖離スコア：' + signed(calibration.gap) + (calibration.sameDirection ? '・同方向0.7倍緩和適用' : '') + '）</span>' : '') + '</p>' +
     '<p><b>課題パフォーマンス：</b>' + profile.label + '</p>' +
     '<p>' + profile.detail + '</p>' +
     '<p><b>主観・客観の比較：</b>' + comparisonComment(subjectiveDelta, profile, calibration) + '</p>' +
-    '<p class="muted">正答率と回答時間中央値を主判定に使用し、回答時間のIQRは安定性の補助指標として扱っています。課題パフォーマンスは集中状態そのものを直接測定するものではありません。</p>' +
+    '<p class="muted">客観スコアは正答率・回答速度・安定性などから算出しています。</p>' +
     '</div>';
 
   const supportHtml =
@@ -933,9 +1023,9 @@ function renderResultsView() {
 
   $('results').innerHTML =
     '<div class="result-section"><h3>1. 主観的な集中度</h3><div class="result-grid">' +
-    '<div class="result-metric"><b>作業前の認知課題</b><div class="metric">' + (preSubjective ?? '—') + ' / 5</div></div>' +
-    '<div class="result-metric"><b>実際の作業</b><div class="metric">' + (workSubjective ?? '—') + ' / 5</div><div class="muted">作業中に感じた集中度</div></div>' +
-    '<div class="result-metric"><b>作業後の認知課題</b><div class="metric">' + (postSubjective ?? '—') + ' / 5</div><div class="muted">作業前後の変化：' + (subjectiveDelta == null ? '—' : signed(subjectiveDelta,0) + '点') + '</div></div>' +
+    '<div class="result-metric"><b>作業前の認知課題</b><div class="metric">' + (preSubjective == null ? '—' : preSubjective.toFixed(1) + ' / 5') + '</div><div class="muted">換算スコア：' + (calibration.preSubj100 ?? '—') + '点（20〜90点）</div></div>' +
+    '<div class="result-metric"><b>実際の作業</b><div class="metric">' + (workSubjective == null ? '—' : workSubjective.toFixed(1) + ' / 5') + '</div><div class="muted">作業中に感じた集中度</div></div>' +
+    '<div class="result-metric"><b>作業後の認知課題</b><div class="metric">' + (postSubjective == null ? '—' : postSubjective.toFixed(1) + ' / 5') + '</div><div class="muted">換算スコア：' + (calibration.postSubj100 ?? '—') + '点／変化：' + (subjectiveDelta == null ? '—' : signed(subjectiveDelta, 1)) + '</div></div>' +
     '</div></div>' +
 
     '<div class="result-section"><h3>2. 認知課題の結果</h3>' +
@@ -945,7 +1035,7 @@ function renderResultsView() {
     '<div class="result-metric"><b>正答率の変化</b><div class="metric">' + (pre.accuracy == null || post.accuracy == null ? '—' : signed((post.accuracy-pre.accuracy)*100,1) + 'ポイント') + '</div></div>' +
     '<div class="result-metric"><b>正答した問題の回答時間中央値</b><div class="metric">' + ms(pre.median) + ' → ' + ms(post.median) + '</div><div class="muted">回答にかかった時間の目安</div></div>' +
     '</div><div class="stability-note"><b>回答時間の安定性</b><p style="margin:6px 0 0">' + stabilityText + '</p></div>' +
-    '<p class="muted">回答時間のグラフでは、問題ごとの変化を確認できます。回答時間が短いことだけで、集中度が高いとは判断できません。</p></div>' +
+    '<p class="muted">回答時間のグラフでは、問題ごとの変化を確認できます。</p></div>' +
 
     '<div class="result-section"><h3>3. 気分状態の前後比較</h3><p class="muted">各尺度は1〜6段階です。</p>' +
     moodResultHtml(preMood, postMood) + '</div>' +
@@ -959,8 +1049,8 @@ localStorage.setItem(KEY, JSON.stringify([...data(), session]));
 
 const pre = session.stages['作業前']?.metrics || {};
 const post = session.stages['作業後']?.metrics || {};
-const preSubjective = session.ratings.find(x => x.item === '作業前認知課題の集中度')?.value;
-const postSubjective = session.ratings.find(x => x.item === '作業後認知課題の集中度')?.value;
+const preSubjective = getRatingScore(session.ratings.find(x => x.item === '作業前認知課題の集中度'));
+const postSubjective = getRatingScore(session.ratings.find(x => x.item === '作業後認知課題の集中度'));
 session.calibration = evaluateCalibration(pre, post, preSubjective, postSubjective);
 localStorage.setItem(KEY, JSON.stringify(data().map(item => item.id === session.id ? session : item)));
 
@@ -1044,16 +1134,16 @@ alert('測定を中断しました。');
 }
 
 function pct(v) { return v == null ? '—' : Math.round(v * 100) + '%'; }
-function ms(v) { return v == null ? '—' : Math.round(v) + 'ミリ秒'; }
+function ms(v) { return v == null ? '—' : Math.round(v) + 'ms'; }
 
 function renderAdmin() {
   let a = data();
   $('adminData').innerHTML = '<p>保存件数：' + a.length + '件（完了 ' + a.filter(x => x.status === '完了').length + '件／中断 ' + a.filter(x => x.status === '中断').length + '件）</p>' + (a.length ? '<div style="overflow-x:auto"><table><tr><th>参加者番号</th><th>状態</th><th>開始日時</th><th>作業前正答率</th><th>作業後正答率</th><th>較正判定</th></tr>' + a.map(x => {
     const preM = x.stages?.['作業前']?.metrics || {};
     const postM = x.stages?.['作業後']?.metrics || {};
-    const preS = x.ratings?.find(r => r.item === '作業前認知課題の集中度')?.value;
-    const postS = x.ratings?.find(r => r.item === '作業後認知課題の集中度')?.value;
-    const cal = x.calibration || evaluateCalibration(preM, postM, preS, postS);
+    const preS = getRatingScore(x.ratings?.find(r => r.item === '作業前認知課題の集中度'));
+    const postS = getRatingScore(x.ratings?.find(r => r.item === '作業後認知課題の集中度'));
+    const cal = evaluateCalibration(preM, postM, preS, postS);
     return '<tr><td>' + esc(x.participant) + '</td><td>' + x.status + '</td><td>' + new Date(x.started).toLocaleString('ja-JP') + '</td><td>' + pct(preM.accuracy) + '</td><td>' + pct(postM.accuracy) + '</td><td>' + esc(cal.type) + '</td></tr>';
   }).join('') + '</table></div>' : '<p class="muted">まだデータはありません。</p>');
   $('taskmin').value = settings().task;
@@ -1202,10 +1292,15 @@ function importCsvForResult(input) {
             accuracy: numOrNull(head[prefix + '正答率']) ?? calcM.accuracy ?? null,
             median: numOrNull(head[prefix + '正答試行回答時間中央値_ms']) ?? calcM.median ?? null,
             iqr: numOrNull(head[prefix + 'IQR_ms']) ?? calcM.iqr ?? null,
+            lapseThreshold: numOrNull(head[prefix + 'ラプス閾値_ms']) ?? calcM.lapseThreshold ?? null,
+            lapseRate: numOrNull(head[prefix + 'ラプス率']) ?? calcM.lapseRate ?? null,
             correctPerMinute: numOrNull(head[prefix + '1分あたり正答数']) ?? calcM.correctPerMinute ?? null
           }
         };
       });
+
+      const preSubjVal = getRatingScore(ratings.find(x => x.item === '作業前認知課題の集中度'));
+      const postSubjVal = getRatingScore(ratings.find(x => x.item === '作業後認知課題の集中度'));
 
       session = {
         id: targetId,
@@ -1219,19 +1314,8 @@ function importCsvForResult(input) {
         stages,
         ratings,
         moods,
-        calibration: {
-          type: head['較正_判定'] || undefined,
-          gap: numOrNull(head['較正_乖離スコア']),
-          preObj: numOrNull(head['作業前_客観スコア100']),
-          postObj: numOrNull(head['作業後_客観スコア100']),
-          preSubj100: numOrNull(head['作業前_主観スコア100']),
-          postSubj100: numOrNull(head['作業後_主観スコア100'])
-        }
+        calibration: evaluateCalibration(stages['作業前'].metrics, stages['作業後'].metrics, preSubjVal, postSubjVal)
       };
-
-      if (!session.calibration.type) {
-        delete session.calibration;
-      }
 
       renderResultsView();
       show('complete');
@@ -1244,53 +1328,6 @@ function importCsvForResult(input) {
     }
   };
   reader.readAsText(file, 'utf-8');
-
-
-const preSubjVal = ratings.find(x => x.item === '作業前認知課題の集中度')?.value ?? null;
-      const postSubjVal = ratings.find(x => x.item === '作業後認知課題の集中度')?.value ?? null;
-      const recalcCal = evaluateCalibration(stages['作業前'].metrics, stages['作業後'].metrics, preSubjVal, postSubjVal);
-
-      const csvType = head['較正_判定'] || '';
-      const csvGap = numOrNull(head['較正_乖離スコア']);
-      const csvPreObj = numOrNull(head['作業前_客観スコア100']);
-      const csvPostObj = numOrNull(head['作業後_客観スコア100']);
-      const csvPreSubj100 = numOrNull(head['作業前_主観スコア100']);
-      const csvPostSubj100 = numOrNull(head['作業後_主観スコア100']);
-
-      session = {
-        id: targetId,
-        participant: head['参加者番号'] || '',
-        code: '',
-        status: head['状態'] || '完了',
-        started: head['開始日時'] || '',
-        ended: head['終了日時'] || '',
-        workDurationMinutes: numOrNull(head['作業時間_分']),
-        settings: { task: settings().task },
-        stages,
-        ratings,
-        moods,
-        calibration: csvType
-          ? {
-              type: csvType,
-              badgeClass:
-                csvType === '過信' || csvType === 'やや過信寄り' ? 'tag-over' :
-                csvType === '過小評価' || csvType === 'やや過小評価寄り' ? 'tag-under' :
-                csvType === '一致' ? 'tag-match' : 'tag-neutral',
-              preObj: csvPreObj ?? recalcCal.preObj,
-              postObj: csvPostObj ?? recalcCal.postObj,
-              preSubj100: csvPreSubj100 ?? recalcCal.preSubj100,
-              postSubj100: csvPostSubj100 ?? recalcCal.postSubj100,
-              objDelta: recalcCal.objDelta,
-              subjDelta: recalcCal.subjDelta,
-              gap: csvGap ?? recalcCal.gap,
-              summary: recalcCal.summary,
-              lapseThreshold: numOrNull(head[prefix + 'ラプス閾値_ms']) ?? calcM.lapseThreshold ?? null,
-lapseRate: numOrNull(head[prefix + 'ラプス率']) ?? calcM.lapseRate ?? null,
-
-            }
-          : recalcCal
-      };
-  
 }
 
 function csv() {
@@ -1305,12 +1342,8 @@ function csv() {
     '作業前課題中集中度','実際の作業中集中度','作業後課題中集中度',
     '作業前_回答数','作業前_正答率','作業前_正答試行回答時間中央値_ms',
     '作業後_回答数','作業後_正答率','作業後_正答試行回答時間中央値_ms',
-    '作業前_IQR_ms','作業前_1分あたり正答数','作業後_IQR_ms','作業後_1分あたり正答数','作業前_ラプス閾値_ms','作業前_ラプス率','作業後_ラプス閾値_ms','作業後_ラプス率',
-
-// base の post.correctPerMinute ?? '' の後ろに追加
-pre.lapseThreshold ?? '', pre.lapseRate ?? '',
-post.lapseThreshold ?? '', post.lapseRate ?? '',
-
+    '作業前_IQR_ms','作業前_1分あたり正答数','作業後_IQR_ms','作業後_1分あたり正答数',
+    '作業前_ラプス閾値_ms','作業前_ラプス率','作業後_ラプス閾値_ms','作業後_ラプス率',
     '作業前_客観スコア100','作業後_客観スコア100','作業前_主観スコア100','作業後_主観スコア100',
     '較正_乖離スコア','較正_判定',
     '作業前_快不快','作業前_活力','作業前_平静さ',
@@ -1324,7 +1357,7 @@ post.lapseThreshold ?? '', post.lapseRate ?? '',
   records.forEach(s => {
     const pre = s.stages?.['作業前']?.metrics || {};
     const post = s.stages?.['作業後']?.metrics || {};
-    const ratingValue = item => s.ratings?.find(x => x.item === item)?.value ?? '';
+    const ratingValue = item => getRatingScore(s.ratings?.find(x => x.item === item)) ?? '';
     const moodValue = (stageName, key) =>
       s.moods?.find(m => m.stage === stageName)?.scores?.[key] ?? '';
     const workMinutes = s.workDurationMinutes ??
@@ -1334,7 +1367,7 @@ post.lapseThreshold ?? '', post.lapseRate ?? '',
 
     const preSubj = ratingValue('作業前認知課題の集中度');
     const postSubj = ratingValue('作業後認知課題の集中度');
-    const cal = s.calibration || evaluateCalibration(
+    const cal = evaluateCalibration(
       pre,
       post,
       preSubj === '' ? null : Number(preSubj),
@@ -1351,6 +1384,8 @@ post.lapseThreshold ?? '', post.lapseRate ?? '',
       post.n ?? 0, post.accuracy ?? '', post.median ?? '',
       pre.iqr ?? '', pre.correctPerMinute ?? '',
       post.iqr ?? '', post.correctPerMinute ?? '',
+      pre.lapseThreshold ?? '', pre.lapseRate ?? '',
+      post.lapseThreshold ?? '', post.lapseRate ?? '',
       cal.preObj ?? '', cal.postObj ?? '',
       cal.preSubj100 ?? '', cal.postSubj100 ?? '',
       cal.gap ?? '', cal.type ?? '',
@@ -1359,8 +1394,14 @@ post.lapseThreshold ?? '', post.lapseRate ?? '',
     ];
 
     (s.ratings || []).forEach(r => {
-      rows.push([...base, r.item ?? '', r.value ?? '', r.reason ?? '',
+      rows.push([...base, r.item ?? '', getRatingScore(r) ?? '', r.reason ?? '',
         '', '', '', '', '', '', '', '', '', '']);
+      if (r.subItems) {
+        Object.entries(r.subItems).forEach(([subKey, subVal]) => {
+          rows.push([...base, `${r.item}_${subKey}`, subVal, '',
+            '', '', '', '', '', '', '', '', '', '']);
+        });
+      }
     });
 
     (s.moods || []).forEach(m => {
@@ -1408,3 +1449,4 @@ renderAdmin();
 </script>
 </body>
 </html>
+
