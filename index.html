@@ -1007,7 +1007,7 @@ function renderResultsView() {
     '<div class="result-section">' +
     '<h3>4. 主観的集中度と課題パフォーマンスの比較</h3>' +
     '<p><b>自己評価の較正判定：</b><span class="tag ' + calibration.badgeClass + '">' + esc(calibration.type) + '</span>' +
-    (calibration.gap != null ? ' <span class="muted">（乖離スコア：' + signed(calibration.gap) + (calibration.sameDirection ? ': '') + '）</span>' : '') + '</p>' +
+    (calibration.gap != null ? ' <span class="muted">（乖離スコア：' + signed(calibration.gap) + (calibration.sameDirection ? : '') + '）</span>' : '') + '</p>' +
     '<p><b>課題パフォーマンス：</b>' + profile.label + '</p>' +
     '<p>' + profile.detail + '</p>' +
     '<p><b>主観・客観の比較：</b>' + comparisonComment(subjectiveDelta, profile, calibration) + '</p>' +
