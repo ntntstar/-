@@ -499,22 +499,36 @@ return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
 }
 
 function metrics(a, durationMinutes) {
-const c = a.filter(x => x.correct);
-const r = c.map(x => x.rt).sort((x, y) => x - y);
-const median = r.length ? (r.length % 2 ? r[(r.length - 1) / 2] : (r[r.length / 2 - 1] + r[r.length / 2]) / 2) : null;
-const q1 = percentile(r, 0.25);
-const q3 = percentile(r, 0.75);
-return {
-n: a.length,
-correct: c.length,
-accuracy: a.length ? c.length / a.length : null,
-median,
-iqr: q1 == null || q3 == null ? null : q3 - q1,
-durationMinutes: durationMinutes > 0 ? durationMinutes : null,
-correctPerMinute: durationMinutes > 0 ? c.length / durationMinutes : null
-};
-}
+  const c = a.filter(x => x.correct);
+  const r = c.map(x => x.rt).sort((x, y) => x - y);
+  const median = r.length ? (r.length % 2 ? r[(r.length - 1) / 2] : (r[r.length / 2 - 1] + r[r.length / 2]) / 2) : null;
+  const q1 = percentile(r, 0.25);
+  const q3 = percentile(r, 0.75);
+  const iqr = q1 == null || q3 == null ? null : q3 - q1;
 
+  // 個人閾値（中央値 + 1.5 × IQR）に基づく局所的長時間回答（ラプス）の集計
+  const lapseThreshold = (median != null && iqr != null) ? median + 1.5 * iqr : null;
+  const lapseCount = (lapseThreshold != null && a.length)
+    ? a.filter(x => x.rt > lapseThreshold).length
+    : null;
+  const lapseRate = (lapseCount != null && a.length)
+    ? lapseCount / a.length
+    : null;
+
+  return {
+    n: a.length,
+    correct: c.length,
+    accuracy: a.length ? c.length / a.length : null,
+    median,
+    iqr,
+    lapseThreshold: lapseThreshold != null ? Math.round(lapseThreshold) : null,
+    lapseCount,
+    lapseRate,
+    durationMinutes: durationMinutes > 0 ? durationMinutes : null,
+    correctPerMinute: durationMinutes > 0 ? c.length / durationMinutes : null
+  };
+}
+  
 function finishTask() {
 const elapsedMinutes = (performance.now() - stageStart) / 60000;
 session.stages[stage] = {responses: responses.slice(), metrics: metrics(responses, elapsedMinutes), ended: new Date().toISOString()};
@@ -595,6 +609,8 @@ function subjectiveScore100(val) {
 // 客観パフォーマンス（正答率・RT中央値・IQR）を0〜100スケールへ変換
 // 重み：正答率 25% / 速度 40% / 安定性 35%
 // 基準レンジ：正答率 0.85〜1.00、RT中央値 700〜2200ms、IQR 150〜800ms
+// 客観パフォーマンス（正答率・RT中央値・IQR・ラプス抑制）を0〜100スケールへ変換
+// 重み：正答率 20% / 速度 35% / 安定性 25% / ラプス抑制 20%
 function objectiveScore100(m) {
   if (!m || m.accuracy == null || m.median == null) return null;
   const accScore = clamp(((m.accuracy - 0.85) / (1.00 - 0.85)) * 100, 0, 100);
@@ -602,9 +618,13 @@ function objectiveScore100(m) {
   const stabilityScore = m.iqr == null
     ? 50
     : clamp((1 - (m.iqr - 150) / (800 - 150)) * 100, 0, 100);
+  const lapseScore = m.lapseRate == null
+    ? 50
+    : clamp((1 - m.lapseRate / 0.15) * 100, 0, 100);
 
-  return Math.round((0.25 * accScore + 0.40 * speedScore + 0.35 * stabilityScore) * 10) / 10;
+  return Math.round((0.20 * accScore + 0.35 * speedScore + 0.25 * stabilityScore + 0.20 * lapseScore) * 10) / 10;
 }
+
 
   
 
@@ -1263,7 +1283,10 @@ const preSubjVal = ratings.find(x => x.item === '作業前認知課題の集中�
               objDelta: recalcCal.objDelta,
               subjDelta: recalcCal.subjDelta,
               gap: csvGap ?? recalcCal.gap,
-              summary: recalcCal.summary
+              summary: recalcCal.summary,
+              lapseThreshold: numOrNull(head[prefix + 'ラプス閾値_ms']) ?? calcM.lapseThreshold ?? null,
+lapseRate: numOrNull(head[prefix + 'ラプス率']) ?? calcM.lapseRate ?? null,
+
             }
           : recalcCal
       };
@@ -1282,7 +1305,12 @@ function csv() {
     '作業前課題中集中度','実際の作業中集中度','作業後課題中集中度',
     '作業前_回答数','作業前_正答率','作業前_正答試行回答時間中央値_ms',
     '作業後_回答数','作業後_正答率','作業後_正答試行回答時間中央値_ms',
-    '作業前_IQR_ms','作業前_1分あたり正答数','作業後_IQR_ms','作業後_1分あたり正答数',
+    '作業前_IQR_ms','作業前_1分あたり正答数','作業後_IQR_ms','作業後_1分あたり正答数','作業前_ラプス閾値_ms','作業前_ラプス率','作業後_ラプス閾値_ms','作業後_ラプス率',
+
+// base の post.correctPerMinute ?? '' の後ろに追加
+pre.lapseThreshold ?? '', pre.lapseRate ?? '',
+post.lapseThreshold ?? '', post.lapseRate ?? '',
+
     '作業前_客観スコア100','作業後_客観スコア100','作業前_主観スコア100','作業後_主観スコア100',
     '較正_乖離スコア','較正_判定',
     '作業前_快不快','作業前_活力','作業前_平静さ',
